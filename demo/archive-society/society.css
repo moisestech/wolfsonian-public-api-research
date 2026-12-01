@@ -253,8 +253,9 @@ html[data-color-theme="light"] body.subject-picking #object-focus{background:#f6
   .prompt-stage{grid-template-columns:1fr;grid-template-rows:minmax(0,1.35fr) minmax(0,.8fr);gap:10px}
   .prompt-field{grid-template-columns:1fr;gap:2px;padding:8px 0}
 }
-.speaker-line{display:flex;align-items:center;gap:4px;margin-bottom:3px}
+.speaker-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-bottom:3px}
 .speaker-line strong{margin-bottom:0}
+.speaker-role{flex:none;font:650 11px/1.2 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;opacity:.72}
 .speaker-more{position:static;display:inline-flex}
 .more-dots{width:34px;min-width:34px;height:28px;min-height:28px;padding:0 0 6px;border:0;border-radius:8px;background:transparent;color:#d0d0d0;font-size:22px;letter-spacing:.04em;line-height:1}
 .more-dots:hover,.more-dots[aria-expanded="true"]{background:rgba(255,255,255,.12);color:#f4f4f4}
@@ -603,6 +604,16 @@ body{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidd
 .room-kicker{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;font:700 10px/1.4 ui-monospace,monospace;letter-spacing:.08em;color:#9fdcc9}
 #room-kind{font:500 11px/1.3 system-ui,sans-serif;letter-spacing:0;color:#bac9c2}
 #room-question{font:400 clamp(26px,2.7vw,36px)/1.12 Georgia,serif;margin:0 0 8px;text-wrap:balance}
+.room-roles{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;max-width:100%;font:500 14px/1.35 system-ui,sans-serif}
+.room-roles[hidden]{display:none}
+.room-role{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;min-width:0;max-width:100%}
+.room-role-speaking{flex:1 1 16rem}
+.room-role-kicker{flex:none;font:650 11px/1.2 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,currentColor 68%,transparent)}
+.room-role-listening .room-role-kicker{color:color-mix(in srgb,var(--persona,#de9a70) 82%,currentColor)}
+.room-role-names{min-width:0;overflow-wrap:anywhere}
+.scene-promise{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,currentColor 7%,transparent);font:400 15px/1.45 system-ui,sans-serif}
+.scene-promise strong{font-weight:650}
+.listener-question-note{font-size:13px;opacity:.82}
 .room-description{margin:0 0 12px;font:400 13px/1.4 system-ui,sans-serif;color:#bac9c2}
 .link-badge{position:relative;display:inline-flex;align-items:center;gap:10px;max-width:100%;padding:8px 16px 8px 12px;border-radius:999px;border:1px solid var(--link,#8aa89a);background:color-mix(in srgb,var(--link,#8aa89a) 34%,#10201c);color:#f6f4eb;font:600 22px/1.15 Georgia,serif;cursor:help}
 .link-badge-label{min-width:0}
@@ -890,23 +901,22 @@ body.show-timeline .space-view,body.show-timeline #voice-controls{display:none!i
 .room-header:not(.is-cast-open) .room-archivist{order:3}
 .room-header:not(.is-cast-open) .room-archivist img{width:52px;height:52px;border-radius:50%}
 .room-header:not(.is-cast-open) .room-cast-toggle{order:4;margin-left:auto}
-.room-header:not(.is-cast-open) .persona-orbit{display:none}
-.room-participants>.persona-orbit{position:absolute;inset:0;z-index:4;pointer-events:none}
-.room-participants .persona-float{position:absolute;top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:min(42%,148px)}
-.room-participants .persona-float[data-speaker="lens"]{left:10px}
-.room-participants .persona-float[data-speaker="archivist"]{right:10px;left:auto;align-items:flex-end}
-.room-participants .persona-float img{width:72px;height:72px;object-fit:contain;border-radius:50%;background:#101816;
-  box-shadow:0 10px 22px rgba(0,0,0,.5),0 0 0 2px var(--persona,#e8d5a3);animation:persona-bob 4.8s ease-in-out infinite}
-.room-participants .persona-float[data-speaker="archivist"] img{animation-delay:-2.4s}
-.room-participants .persona-float-name{font:400 clamp(16px,1.6vw,20px)/1.15 Georgia,serif;color:#f8f3e6;padding:3px 8px;border-radius:999px;
-  background:rgba(12,22,18,.9);max-width:100%;overflow-wrap:anywhere}
-.room-participants .persona-float.speaking img,.room-participants .persona-float.previewing img{animation:none;transform:scale(1.12);
-  box-shadow:0 0 0 3px var(--persona,#e8d5a3),0 0 18px var(--persona,#e8d5a3)}
-@keyframes persona-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+#room-listening[hidden],
+.room-header:not(.is-cast-open) #room-listening{display:none}
+.room-listening{margin:8px 0 0}
+.persona-orbit{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;border-radius:12px;
+  background:color-mix(in srgb,var(--persona,#de9a70) 16%,transparent);
+  border:1px solid color-mix(in srgb,var(--persona,#de9a70) 55%,transparent)}
+.persona-orbit-kicker{flex:none;font:650 11px/1.2 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}
+.room-listening .persona-float{position:static;display:flex;flex-flow:row wrap;align-items:center;gap:6px;width:auto;max-width:100%;min-width:0}
+.room-listening .persona-float-role{flex:none;font:650 10px/1.2 ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;opacity:.72}
+.room-listening .persona-float img{width:36px;height:36px;object-fit:contain;border-radius:50%;background:#101816;box-shadow:0 0 0 2px var(--persona,#e8d5a3)}
+.room-listening .persona-float-name{position:static;width:auto;height:auto;overflow:visible;clip:auto;font:500 14px/1.25 system-ui,sans-serif;color:inherit;padding:0;background:transparent}
+.room-listening .persona-float.speaking img,.room-listening .persona-float.previewing img{box-shadow:0 0 0 3px var(--persona,#e8d5a3)}
 @media(max-width:800px){
-  .room-participants .persona-float{top:8px;width:min(46%,120px)}
-  .room-participants .persona-float img{width:52px;height:52px}
-  .room-participants .persona-float-name{font-size:15px;padding:2px 6px}
+  .room-roles{gap:4px 10px;margin-bottom:8px;font-size:13px}
+  .scene-promise{font-size:14px;padding:8px 10px}
+  .room-listening .persona-float img{width:32px;height:32px}
 }
 @media(prefers-reduced-motion:reduce){
   .room-participant.speaking{transition:none}.object-open-arrow{transition:none}

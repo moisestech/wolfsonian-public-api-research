@@ -83,7 +83,7 @@ test('each room gives its two objects a large visual stage and separate ways to 
  assert.match(js,/function openObjectQuestions\(accession\)/);
  assert.match(js,/const currentIds=new Set\(relatedAnchor/);
  assert.match(js,/other\.addEventListener\('click',\(\)=>openObjectQuestions\(p\.accession\)\)/);
- assert.match(js,/box\.append\(chat,listenerQuestion\(c\.id\)\)/);
+ assert.match(js,/box\.append\(scenePromise\(\),chat,listenerQuestion\(c\.id\)\)/);
  assert.match(css,/\.room-participant \.object-inspect/);
  assert.match(css,/\.object-portrait-media/);
  assert.match(css,/@media\(max-width:360px\)/);
@@ -114,6 +114,12 @@ test('mobile perspective controls share one canonical lens and preserve desktop 
  assert.match(js,/mobilePerspectiveSheet\.showModal\(\)/);
  assert.match(js,/\$\('lens'\)\.dispatchEvent\(new Event\('change'\)\)/);
  assert.match(js,/toggle\.setAttribute\('aria-label','Choose perspective, currently '/);
+ assert.match(js,/function scenePromise\(\)/);
+ assert.match(js,/The question above is the one this exchange was written to take up/);
+ assert.match(js,/spokenRole\(turn\.role\)\+' · '\+speaker\+' speaking'/);
+ assert.match(html,/id="room-roles"/);
+ assert.match(html,/id="room-listening"/);
+ assert.match(css,/#room-listening\[hidden\]/);
  assert.match(css,/#room-perspective-toggle/);
  assert.match(css,/#feed-perspective-toggle/);
 });
