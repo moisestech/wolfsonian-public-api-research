@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeScene, planConversationAudio } from '../scripts/plan-conversation-audio.mjs';
+import { describeScene, planConversationAudio, sourceQueue } from '../scripts/plan-conversation-audio.mjs';
 import { CURATORIAL_PATHS, pathById, juxtapositionConversation } from '../src/curatorial-relationships.mjs';
 import { conversationFor } from '../src/archive-society.mjs';
 import { conversationEpisode } from '../src/conversation-orientation.mjs';
@@ -75,4 +75,15 @@ test('the compound accession stays whole and an open research prompt cannot ente
   assert.throws(() => displayedPlan(prompt, source, target), /authored transcript/);
   const unexpected = { id: 'wrong-speaker', hosts: ['A', 'B'], turns: [{ speakerAccession: 'C', text: 'Hello' }] };
   assert.throws(() => describeScene(unexpected, new Map()), /Unknown scripted speaker/);
+});
+
+test('source queue distinguishes a shared missing record from a scene with one remaining gap', () => {
+  const planned = [
+    describeScene({ id: 'a', hosts: ['A', 'B'], turns: [{ speakerAccession: 'A', text: 'Hi' }] }, new Map()),
+    describeScene({ id: 'b', hosts: ['A', 'C'], turns: [{ speakerAccession: 'A', text: 'Hi' }] }, new Map([['C', ['https://wolfsonian.org/c']]])),
+  ];
+  assert.deepEqual(sourceQueue(planned).find(entry => entry.accession === 'A'), {
+    accession: 'A', heldScenes: ['a', 'b'], soleGapScenes: ['b'],
+  });
+  assert.equal(sourceQueue(rows).length, 19);
 });

@@ -25,6 +25,8 @@ The two objects joined by the edge remain the room's Hosts. The selected perspec
 
 The offline preflight on main `3f91342` finds **40 authored scenes across 31 speaking objects**. Ten have museum-published source locators for both objects. Thirty need at least one more primary source for the NotebookLM workflow. An editor must still inspect the linked material and clear its use. An export made outside GitHub may already exist. The release inventory starts empty until an actual file is matched, listened to and cleared.
 
+The source queue (`node scripts/plan-conversation-audio.mjs --sources`) groups the thirty held scenes by **19 distinct missing exact-object accessions**. `heldScenes` lists every scene affected by a record; `soleGapScenes` lists scenes for which it is the only missing locator. These counts are research prioritization, not a release forecast. Finding a URL does not verify its passage, identity, rights or applicability to a NotebookLM brief. The Drive production index and Airtable tracker record those human decisions; keep private notebook and export links there rather than in this public repository.
+
 Five pilot rooms with both recorded editions need ten released masters in one language. The full set of forty would need eighty at that coverage. Switching among the eleven perspectives reuses them. Device reading adds no stored files.
 
 ## Requirements and acceptance scenarios
@@ -67,6 +69,7 @@ For a NotebookLM release, `basisRevision` identifies the exact approved source b
 node scripts/plan-conversation-audio.mjs
 node scripts/plan-conversation-audio.mjs program-and-booklet
 node scripts/plan-conversation-audio.mjs --all
+node scripts/plan-conversation-audio.mjs --sources
 node --test test/conversation-audio-plan.test.mjs
 python -m unittest discover -s test -p test_conversation_audio_release.py
 ```
