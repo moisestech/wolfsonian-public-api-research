@@ -226,7 +226,7 @@ try {
   assert.ok(cardCopy.every(text=>!(/Collection image|Artist diagram|Record only|Inspect record|^0[12]\s*·/i.test(text))),
     'Card titles should not be crowded by format, serial numbers or record instructions');
   const labels=await page.locator('#room-participants .object-inspect').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
-  assert.ok(labels.every(label=>label.startsWith('Inspect collection record: ') && /\d/.test(label)),
+  assert.ok(labels.every(label=>label.startsWith('Object speaker · Inspect collection record: ') && /\d/.test(label)),
     'Accession detail must remain in the accessible action');
   assert.equal(await page.locator('.turn').count(),5);
   const listenerSection=page.getByRole('region',{name:'Listener’s question'});
@@ -528,30 +528,30 @@ try {
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[{name:'Test local',lang:'en-US',localService:true}],speak:()=>{},cancel:()=>{}}});
   });
   await page.locator('#space-play').click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#room-participants .speaking').count(),1);
-  assert.equal(await page.locator('#voice-controls').isVisible(),true,'Live speaking activity appears above the mobile navigation');
-  assert.equal(await page.locator('#voice-controls').getAttribute('data-speaker'),'objectA');
-  assert.match(await page.locator('#audio-speaker').innerText(),/speaking/);
-  assert.equal(await page.locator('#audio-elapsed').innerText(),'Turn 1 of 5');
+  await page.locator('#listen-sheet').waitFor({state:'visible'});
+  assert.match(await page.locator('#listen-sheet').innerText(),/Read aloud · device/);
+  assert.match(await page.locator('#listen-sheet').innerText(),/does not start playback/);
+  assert.equal(await page.locator('#room-participants .speaking').count(),0,'Choosing a mode does not start playback');
+  await page.locator('#listen-sheet-play').click();
+  await page.waitForFunction(()=>document.body.classList.contains('is-listening'));
+  assert.match(await page.locator('#listen-persistent-time').innerText(),/Turn 1 of/);
   assert.equal(await page.locator('#voice-controls #play').isVisible(),false,'No duplicate mobile playback control');
+  await page.locator('#listen-persistent-stop').click();
+  await page.waitForFunction(()=>!document.body.classList.contains('is-listening'));
   await page.locator('#space-play').click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'false');
-  assert.equal(await page.locator('#voice-controls').isVisible(),false,'Waveform disappears when playback stops');
-  assert.equal(await page.locator('#voice-controls').getAttribute('data-speaker'),'');
-  await page.locator('#space-play').click();
+  await page.locator('#listen-sheet-play').click();
   await openTownhall();await page.locator('.path-post').nth(1).click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'false');
+  await page.waitForFunction(()=>!document.body.classList.contains('is-listening'));
   assert.equal(await page.locator('#room-participants .speaking').count(),0);
 
   // Route and voice boundaries remain covered against an actual authored scene.
   await page.setViewportSize({width:1280,height:900});await open();await selectEdge(0);
   await page.locator('#admin').evaluate(el=>{el.hidden=false;});
-  await page.selectOption('#voice-mode','elevenlabs');await page.locator('#play').evaluate(button=>button.click());
+  await page.selectOption('#voice-mode','elevenlabs');await page.locator('#studio-preview').evaluate(button=>button.click());
   assert.match(await page.locator('#voice-status').textContent(),/approval/);assert.equal(voiceRequests.length,0);
   await page.fill('#access-token','TEST_ONLY_PRIVATE_DEMO_TOKEN_12345');await page.locator('#check-services').click();
   await page.waitForFunction(()=>document.querySelector('#service-status').textContent.includes('ElevenLabs: disabled'));
-  await page.locator('#external-approved').check();await page.locator('#play').evaluate(button=>button.click());
+  await page.locator('#external-approved').check();await page.locator('#studio-preview').evaluate(button=>button.click());
   await page.waitForFunction(()=>document.querySelector('#voice-status').textContent.includes('not enabled'));
   assert.equal(voiceRequests.length,1);
   await page.locator('#admin-close').click();

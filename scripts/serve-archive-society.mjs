@@ -3,6 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { resolve, extname, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleArchiveService } from '../server/archive-services.mjs';
+import { handleProtectedAudio } from '../server/protected-audio.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 export const objectImageRoot=resolve(root,'../wolfsonian-public-api-research/data/data-images-wolfsonian-archive-dreams-in-public');
@@ -18,6 +19,7 @@ export const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const api=/^\/api\/archive-society\/(status|lakehouse|voice)$/.exec(url.pathname);
   if(api)return handleArchiveService(api[1],req,res);
+  if(url.pathname.startsWith('/api/archive-society/audio/'))return handleProtectedAudio(req,res,{env:process.env,root:process.env.ARCHIVE_PROTECTED_AUDIO_ROOT||''});
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);return res.end();}
   let path;
   try{path=decodeURIComponent(url.pathname);}catch{res.writeHead(400);return res.end();}
@@ -34,7 +36,8 @@ export const server=http.createServer(async(req,res)=>{
   }
   if(path==='/')path='/demo/archive-society/';
   if(path.endsWith('/'))path+='index.html';
-  const allowed=path.startsWith('/demo/archive-society/')||path.startsWith('/demo/discovery-lab/')||path.startsWith('/demo/spatial-atlas/')||path.startsWith('/demo/object-lens/')||path.startsWith('/demo/about/')||path.startsWith('/demo/vendor/')||path==='/demo/force-stage.mjs'||path.startsWith('/node_modules/three/')||path.startsWith('/node_modules/three-forcegraph/')||path.startsWith('/node_modules/d3-force-3d/')||path==='/data/lakehouse/project-matches.json'||/^\/src\/(archive-society|archive-evidence|archive-location|discovery-graph|discovery-personas|persona-sigils|persona-cloudinary-assets|persona-character-portraits|persona-illustrated-gallery|discovery-dialogue|atlas-graph|atlas-scripts|matrix-room|matrix-objects|lakehouse-matches|session-images|force-graph-data|local-images|local-image-index|sprite-fit|presentation-pairs|zoom-stops|visitor-guide|conversation-orientation|conversation-listeners|scene-performance|object-lens-core|machine-age-research|machine-age-primary-leads|machine-age-onview|machine-age-visitor-dialogue|curated-edge-scenes|curatorial-relationships|worlds-fairs-research)\.mjs$/.test(path)||['/docs/archive-society.md','/examples/archive-society.synthetic.csv'].includes(path);
+  if(path.endsWith('.mp3')){res.writeHead(404);return res.end('Not found');}
+  const allowed=path.startsWith('/demo/archive-society/')||path.startsWith('/demo/discovery-lab/')||path.startsWith('/demo/spatial-atlas/')||path.startsWith('/demo/object-lens/')||path.startsWith('/demo/about/')||path.startsWith('/demo/vendor/')||path==='/demo/force-stage.mjs'||path.startsWith('/node_modules/three/')||path.startsWith('/node_modules/three-forcegraph/')||path.startsWith('/node_modules/d3-force-3d/')||path==='/data/lakehouse/project-matches.json'||/^\/src\/(archive-society|archive-evidence|archive-location|discovery-graph|discovery-personas|persona-sigils|persona-cloudinary-assets|persona-character-portraits|persona-illustrated-gallery|discovery-dialogue|atlas-graph|atlas-scripts|matrix-room|matrix-objects|lakehouse-matches|session-images|force-graph-data|local-images|local-image-index|sprite-fit|presentation-pairs|zoom-stops|visitor-guide|conversation-orientation|conversation-listeners|scene-performance|object-lens-core|machine-age-research|machine-age-primary-leads|machine-age-onview|machine-age-visitor-dialogue|curated-edge-scenes|curatorial-relationships|worlds-fairs-research|audio-revisions|audio-release|audio-playback)\.mjs$/.test(path)||['/docs/archive-society.md','/examples/archive-society.synthetic.csv'].includes(path);
   if(!allowed||path.split('/').some(p=>p.startsWith('.'))){res.writeHead(404);return res.end('Not found');}
   try{
     const file=await realpath(resolve(root,'.'+path));
