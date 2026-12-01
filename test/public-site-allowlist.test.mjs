@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, access } from 'node:fs/promises';
+import { mkdtemp, readFile, access, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -8,6 +8,7 @@ import { assemblePublicSite, FORBIDDEN_OUTPUT, PUBLIC_FILES } from '../scripts/a
 test('public site allowlist omits the staff matrix and saved Lakehouse capture', async () => {
   for (const forbidden of FORBIDDEN_OUTPUT) assert.equal(PUBLIC_FILES.includes(forbidden), false);
   const out = await mkdtemp(join(tmpdir(), 'wolfsonian-public-site-'));
+  try {
   await assemblePublicSite(out);
   await access(join(out, 'index.html'));
   await access(join(out, 'demo/archive-society/index.html'));
@@ -33,4 +34,13 @@ test('public site allowlist omits the staff matrix and saved Lakehouse capture',
   assert.doesNotMatch(pages, /test-skip-pattern/);
   const vercel = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(vercel.outputDirectory, 'public-site');
+  const manifest = JSON.parse(await readFile(join(out, 'demo/archive-society/audio/manifest.json'), 'utf8'));
+  assert.deepEqual(manifest, { schemaVersion: 1, recordings: [] });
+  await access(join(out, 'src/audio-release.mjs'));
+  await access(join(out, 'src/audio-playback.mjs'));
+  await access(join(out, 'src/audio-revisions.mjs'));
+  await assert.rejects(access(join(out, 'server/protected-audio.mjs')));
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
 });

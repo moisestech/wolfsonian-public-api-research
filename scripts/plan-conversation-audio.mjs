@@ -4,6 +4,7 @@
  */
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
+import { scriptCanonical } from '../src/audio-revisions.mjs';
 import { CURATED_EDGE_SCENES } from '../src/curated-edge-scenes.mjs';
 import { CURATORIAL_PATHS } from '../src/curatorial-relationships.mjs';
 import { WORLDS_FAIRS_RESEARCH } from '../src/worlds-fairs-research.mjs';
@@ -56,8 +57,7 @@ export function describeScene({ id, hosts, turns }, sources) {
     const speaker = speakerAccession === 'archivist' ? 'perspective:archivist' : 'object:' + speakerAccession;
     return [speaker, text];
   });
-  const canonical = JSON.stringify(['archive-society/audio-script/v1', id, language, lines]);
-  const scriptRevision = createHash('sha256').update(canonical, 'utf8').digest('hex');
+  const scriptRevision = createHash('sha256').update(scriptCanonical(id, lines, language), 'utf8').digest('hex');
   const objects = hosts.map(accession => ({ accession, publicSources: sources.get(accession) || [] }));
   const missing = objects.filter(object => !object.publicSources.length).map(object => object.accession);
   return {

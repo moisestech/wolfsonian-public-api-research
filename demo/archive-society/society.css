@@ -395,15 +395,13 @@ body,.atlas-panel,.atlas-footer,.evidence-rail,.admin,.reading-popover,.tool-pop
 .graph-list{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .audio-bar{display:flex;align-items:center;gap:10px;margin-top:12px;padding:6px 12px 6px 6px;background:#1a1a1a;border-radius:999px}
 .audio-bar[hidden]{display:none}
-.audio-bar .play-round{width:42px;height:42px;min-width:42px;min-height:42px;padding:0;border:0;border-radius:50%;background:#f4f4f4;color:#111;display:grid;place-items:center}
+.audio-bar .play-round{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:#f4f4f4;color:#111;display:grid;place-items:center}
 .audio-bar .play-round svg{width:18px;height:18px;display:block}
 .audio-bar .bars{display:flex;align-items:flex-end;gap:2px;height:18px;flex:1}
 .audio-bar .bars i{display:block;width:3px;height:5px;background:#f4f4f4;border-radius:2px}
 .audio-bar .bars i:nth-child(3n){height:11px}
 .audio-bar .bars i:nth-child(4n){height:16px}
-.audio-bar.playing .bars i{animation:voice-bar .9s ease-in-out infinite}
-.audio-bar.playing .bars i:nth-child(2n){animation-delay:.15s}
-.audio-bar.playing .bars i:nth-child(3n){animation-delay:.3s}
+.audio-bar.playing .bars i{animation:none}
 #audio-elapsed{font:24px/1 ui-monospace,monospace;min-width:78px}
 @keyframes voice-bar{0%,100%{height:4px}50%{height:18px}}
 @media (prefers-reduced-motion: reduce){.audio-bar.playing .bars i{animation:none}}
@@ -689,8 +687,11 @@ html[data-color-theme="light"] .townhall-note,html[data-color-theme="light"] .to
 .evidence-rail .audio-bar{flex:none;padding:12px 18px;margin:0;min-height:68px;border-top:1px solid color-mix(in srgb,var(--link,#456056) 45%,#456056);background:transparent}
 .evidence-rail :is(.rail-head,.room-header,.rail-scroll){background:transparent}
 #audio-elapsed{font-size:13px}
-.evidence-rail .audio-bar #play{width:44px;height:44px;min-height:44px;flex:none}
-.evidence-rail .audio-bar #stop{display:none}
+.evidence-rail .audio-bar #play,
+.evidence-rail .audio-bar #pause,
+.evidence-rail .audio-bar #stop,
+.evidence-rail .audio-bar #replay{width:auto;min-width:44px;height:44px;min-height:44px;flex:none;padding:0 12px}
+.audio-bar .bars{display:none}
 #voice-status{padding:6px 18px;margin:0;font-size:13px;flex:none}
 #voice-status:empty{display:none}
 #episode-evidence{font:400 18px/1.5 system-ui,sans-serif}
@@ -1124,8 +1125,7 @@ html[data-color-theme="light"] #space-bar .space-tab[aria-expanded="true"]{color
 .mobile-perspective-selected{visibility:hidden;font:700 20px/1 system-ui,sans-serif;color:#bce4cf}
 .mobile-perspective-choice[aria-pressed="true"] .mobile-perspective-selected{visibility:visible}
 
-/* Voice activity follows the active scripted speaker, never the microphone.
- * The animated bars indicate a speaking turn, not sampled audio amplitude. */
+.evidence-rail #audio-speaker,.evidence-rail #audio-elapsed{flex:1 0 100%;max-width:100%;overflow:visible;white-space:normal}
 .audio-bar .bars i{background:var(--wave-accent,#f4f4f4)}
 .audio-bar[data-speaker="objectA"]{--wave-accent:#bce4cf}
 .audio-bar[data-speaker="objectB"]{--wave-accent:#e5c29d}
@@ -1152,16 +1152,9 @@ html[data-color-theme="light"] #space-bar .space-tab[aria-expanded="true"]{color
     margin-bottom:6px;min-height:40px}
   body.show-space .room-header.is-compact #room-perspective-toggle{
     min-height:36px;padding:4px 9px;margin:0 0 3px}
-  /* The bottom navigation already owns play/stop. Show only an active identity strip. */
-  body.show-space .evidence-rail .audio-bar.playing[data-speaker="objectA"],
-  body.show-space .evidence-rail .audio-bar.playing[data-speaker="objectB"],
-  body.show-space .evidence-rail .audio-bar.playing[data-speaker="archivist"]{
-    display:flex;gap:10px;align-items:center;flex:none;min-height:42px;
-    margin:0;padding:5px 14px;border:0;border-top:1px solid #42594f;
-    border-radius:0;background:#162820;color:#e4f1e9}
-  .evidence-rail .audio-bar #play,.evidence-rail .audio-bar #stop{display:none}
-  .evidence-rail .audio-bar .bars{flex:0 0 78px;justify-content:center;align-items:center;height:23px}
-  .evidence-rail .audio-bar .bars i{height:6px}
+  /* Mobile playback uses the persistent control. The rail bar stays hidden, including any waveform. */
+  body.show-space .evidence-rail .audio-bar,
+  .evidence-rail .audio-bar .bars{display:none}
   #audio-speaker{font-size:12px}
   #audio-elapsed{flex:none;min-width:0;font-size:10px;color:#bacdc0}
   .mobile-perspective-sheet{width:100%;border-left:0;border-right:0}
@@ -1170,6 +1163,32 @@ html[data-color-theme="light"] #space-bar .space-tab[aria-expanded="true"]{color
 @media(prefers-reduced-motion:reduce){
   .audio-bar.playing .bars i{animation:none!important}
 }
+
+.evidence-rail .audio-bar{flex-wrap:wrap;align-items:center}
+.listen-editions{display:flex;flex-direction:column;gap:6px;flex:1 0 100%;min-width:0}
+.listen-choice{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:8px;overflow-wrap:break-word}
+.listen-choice span{flex:1;min-width:0}
+.listen-choice input{width:20px;height:20px;flex:none}
+.listen-seek{flex:1 1 120px;min-width:0;min-height:44px}
+.listen-seek-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.audio-bar button:focus-visible,.listen-choice:focus-within,.listen-seek:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.research-hosts{margin:12px 18px;padding:12px;border:1px solid #547267;border-radius:12px}
+.research-hosts h2{margin:0 0 8px;font:650 16px/1.3 system-ui,sans-serif}
+.research-hosts pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.45 system-ui,sans-serif}
+.listen-sheet{width:min(100%,480px);max-height:min(80dvh,640px);margin:auto auto 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));border:1px solid #547267;border-radius:18px 18px 0 0;background:#16271f;color:#f4f7f1}
+.listen-sheet button{min-height:44px;min-width:44px}
+.listen-persistent{display:none;gap:8px;align-items:center;flex-wrap:wrap;flex:none;padding:8px 10px;background:#14211e;color:#f4f7f1;border-top:1px solid #547267}
+.listen-persistent[hidden],.listen-sheet:not([open]){display:none!important}
+.listen-persistent button,.listen-persistent input{min-width:44px;min-height:44px}
+.listen-persistent button{flex:none}
+.listen-persistent span{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
+.listen-persistent input{flex:1 1 140px}
+#listen-offer{min-height:44px;margin:8px 18px}
+@media(max-width:800px){
+  .listen-persistent:not([hidden]){display:flex;position:relative;z-index:40}
+}
+@media(min-width:801px){.listen-sheet,.listen-persistent{display:none!important}}
+html[data-color-theme="light"] .listen-sheet,html[data-color-theme="light"] .listen-persistent,html[data-color-theme="light"] .research-hosts{background:#f6f4eb;color:#17352b;border-color:#b7c4b4}
 
 
 /* Archive Society: two physical moods, one object identity.
