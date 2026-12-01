@@ -96,7 +96,9 @@ test('object speaker cards show only the object title and record arrow',async()=
  assert.match(js,/metadata\.append\(objectTitle\(p\.shortName,'strong'\),arrow\)/);
  assert.match(js,/node\('span','↗','object-open-arrow'\)/);
  assert.match(js,/arrow\.setAttribute\('aria-hidden','true'\)/);
- assert.match(js,/inspect\.setAttribute\('aria-label','Inspect collection record: '/);
+ assert.match(js,/inspect\.setAttribute\('aria-label','Object speaker · Inspect collection record: '/);
+ assert.match(js,/node\('span','Object','object-role'\)/);
+ assert.match(js,/Prepared exchange/);
  assert.doesNotMatch(js,/metadata\.append\(node\('small',\(i\?'02'/);
  assert.doesNotMatch(js,/p\.accession\+' · Inspect record/);
  assert.doesNotMatch(css,/\.speaker-status/);

@@ -963,6 +963,8 @@ function paintRoomRoles(episode){
     return;
   }
   roles.hidden=false;
+  const persona=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
+  if(persona?.color)roles.style.setProperty('--persona',persona.color);
   const speaking=node('span',undefined,'room-role room-role-speaking');
   speaking.append(node('span','Speaking','room-role-kicker'));
   const names=node('span',undefined,'room-role-names');
@@ -982,8 +984,8 @@ function paintRoomRoles(episode){
 function scenePromise(){
   const note=node('p',undefined,'scene-promise');
   note.append(
-    node('strong','Written scene. '),
-    document.createTextNode('The question above is the one this exchange was written to take up. '+listenerName()+' asks after the two objects speak.')
+    node('strong','Prepared exchange. '),
+    document.createTextNode('The question above is the one this exchange was written to take up. It does not answer different wording. '+listenerName()+' asks after the two objects speak.')
   );
   return note;
 }
@@ -1021,7 +1023,7 @@ function questionCard(episode,objects){
   const wave=node('span',undefined,'question-card-wave');
   wave.setAttribute('aria-hidden','true');
   for(let bar=0;bar<5;bar++)wave.append(node('i'));
-  status.append(wave,node('span',episode.turns.length?'Conversation':'Open question'));
+  status.append(wave,node('span',episode.turns.length?'Prepared exchange':'Open question'));
   const top=node('span',undefined,'question-card-top');
   top.append(status,reasonRow);
   face.append(top);
@@ -1310,7 +1312,7 @@ function renderRoomHeader(source,target,c){
     card.dataset.point=p.accession;
     card.style.setProperty('--speaker',voices[p.role]||voices.archivist);
     const inspect=node('button',undefined,'object-inspect');inspect.type='button';
-    inspect.setAttribute('aria-label','Inspect collection record: '+p.title+' · '+p.accession);
+    inspect.setAttribute('aria-label','Object speaker · Inspect collection record: '+p.title+' · '+p.accession);
     const media=node('span',undefined,'object-portrait-media'+(visual.label==='Artist diagram'?' is-diagram':''));
     media.setAttribute('aria-hidden','true');
     const placeholder=()=>{const title=objectTitle(p.shortName.slice(0,55),'span');title.classList.add('object-portrait-placeholder');media.replaceChildren(title);media.classList.add('is-placeholder');};
@@ -1327,7 +1329,9 @@ function renderRoomHeader(source,target,c){
     metadata.append(objectTitle(p.shortName,'strong'),arrow);
     inspect.append(media,metadata);
     inspect.addEventListener('click',()=>openEpisodeRecord(p.accession));
-    card.append(inspect);
+    const objectRole=node('span','Object','object-role');
+    objectRole.setAttribute('aria-hidden','true');
+    card.append(inspect,objectRole);
     if(p.accession!==state.seed){
       const hold=node('button','Make subject','object-subject');
       hold.type='button';
@@ -2242,6 +2246,7 @@ function listenerQuestion(sceneId){
   const card=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
   const section=node('section',undefined,'listener-question');
   section.setAttribute('aria-labelledby','listener-question-heading');
+  if(card?.color)section.style.setProperty('--persona',card.color);
   const heading=node('h2','Listener’s question');
   heading.id='listener-question-heading';
   const img=node('img');
