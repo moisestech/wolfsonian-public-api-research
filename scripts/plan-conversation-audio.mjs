@@ -82,15 +82,37 @@ export async function planConversationAudio() {
   return scenes.map(scene => describeScene(scene, sources));
 }
 
+// A locator is a research lead, not evidence that a passage or a media use is cleared.
+// Keep the queue derived from the same scene registry as the release plan.
+export function sourceQueue(rows) {
+  const queue = new Map();
+  for (const row of rows) {
+    const missing = row.editions.notebooklm.missing;
+    for (const accession of missing) {
+      if (!queue.has(accession)) queue.set(accession, { accession, heldScenes: [], soleGapScenes: [] });
+      const entry = queue.get(accession);
+      entry.heldScenes.push(row.sceneId);
+      if (missing.length === 1) entry.soleGapScenes.push(row.sceneId);
+    }
+  }
+  return [...queue.values()].map(entry => ({
+    ...entry,
+    heldScenes: entry.heldScenes.sort(),
+    soleGapScenes: entry.soleGapScenes.sort(),
+  })).sort((a, b) => b.heldScenes.length - a.heldScenes.length || a.accession.localeCompare(b.accession));
+}
+
 if (import.meta.main) {
   const rows = await planConversationAudio();
   const [requested, ...rest] = process.argv.slice(2);
   const selected = rows.find(row => row.sceneId === requested);
-  if (rest.length || (requested && requested !== '--all' && !selected)) {
-    console.error('Pass --all or a canonical scene ID such as program-and-booklet.');
+  if (rest.length || (requested && !['--all', '--sources'].includes(requested) && !selected)) {
+    console.error('Pass --all, --sources or a canonical scene ID such as program-and-booklet.');
     process.exitCode = 1;
   } else if (requested === '--all') {
     console.log(JSON.stringify(rows, null, 2));
+  } else if (requested === '--sources') {
+    console.log(JSON.stringify(sourceQueue(rows), null, 2));
   } else if (selected) {
     console.log(JSON.stringify(selected, null, 2));
   } else {
