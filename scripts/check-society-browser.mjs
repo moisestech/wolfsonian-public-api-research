@@ -226,7 +226,7 @@ try {
   assert.ok(cardCopy.every(text=>!(/Collection image|Artist diagram|Record only|Inspect record|^0[12]\s*·/i.test(text))),
     'Card titles should not be crowded by format, serial numbers or record instructions');
   const labels=await page.locator('#room-participants .object-inspect').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
-  assert.ok(labels.every(label=>label.startsWith('Inspect collection record: ') && /\d/.test(label)),
+  assert.ok(labels.every(label=>label.startsWith('Object speaker · Inspect collection record: ') && /\d/.test(label)),
     'Accession detail must remain in the accessible action');
   assert.equal(await page.locator('.turn').count(),5);
   const listenerSection=page.getByRole('region',{name:'Listener’s question'});

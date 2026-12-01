@@ -112,7 +112,7 @@ function cancelScriptedPreview(){
 function markPreviewTurn(role,index){
   document.querySelectorAll('#room-participants .room-participant').forEach(
     card=>card.classList.toggle('previewing',card.dataset.speaker===role));
-  document.querySelectorAll('#room-participants .persona-float').forEach(
+  document.querySelectorAll('#room-listening .persona-float').forEach(
     face=>face.classList.toggle('previewing',face.dataset.speaker===role));
   document.querySelectorAll('#conversation-content .chat .turn').forEach(
     (turn,i)=>turn.classList.toggle('previewing',i===index));
@@ -728,7 +728,7 @@ function markSpeaker(role){
   document.querySelectorAll('#zoom-stage [data-speaker]').forEach(plate=>{
     plate.classList.toggle('largest',plate.dataset.speaker===active);
   });
-  document.querySelectorAll('#room-participants [data-speaker]').forEach(plate=>{
+  document.querySelectorAll('#room-participants [data-speaker], #room-listening [data-speaker]').forEach(plate=>{
     const speaking=Boolean(role)&&plate.dataset.speaker===role;
     plate.classList.toggle('speaking',speaking);
     if(speaking)plate.setAttribute('aria-current','true');else plate.removeAttribute('aria-current');
@@ -948,10 +948,59 @@ function personaFloat(voice){
   item.append(img,node('span',voice.label,'persona-float-name'));
   return item;
 }
+function listenerName(){
+  const card=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
+  return card?.id==='museum'?card.label+' · fictional':(card?.label||'Listener');
+}
+function paintRoomRoles(episode){
+  const roles=$('room-roles');
+  const listening=$('room-listening');
+  if(!roles)return;
+  if(!episode?.participants?.length){
+    roles.hidden=true;
+    roles.replaceChildren();
+    if(listening){listening.hidden=true;listening.replaceChildren();}
+    return;
+  }
+  roles.hidden=false;
+  const persona=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
+  if(persona?.color)roles.style.setProperty('--persona',persona.color);
+  const speaking=node('span',undefined,'room-role room-role-speaking');
+  speaking.append(node('span','Speaking','room-role-kicker'));
+  const names=node('span',undefined,'room-role-names');
+  episode.participants.forEach((person,index)=>{
+    if(index)names.append(document.createTextNode(' · '));
+    names.append(objectTitle(person.shortName,'span'));
+  });
+  speaking.append(names);
+  const listener=node('span',undefined,'room-role room-role-listening');
+  listener.append(node('span','Listening','room-role-kicker'),node('span',listenerName(),'room-role-names'));
+  roles.replaceChildren(speaking,listener);
+  if(listening){
+    listening.hidden=false;
+    listening.replaceChildren(personaOrbit());
+  }
+}
+function scenePromise(){
+  const note=node('p',undefined,'scene-promise');
+  note.append(
+    node('strong','Prepared exchange. '),
+    document.createTextNode('The question above is the one this exchange was written to take up. It does not answer different wording. '+listenerName()+' asks after the two objects speak.')
+  );
+  return note;
+}
+function spokenRole(role){return role==='archivist'?'Guide':'Object';}
 function personaOrbit(){
-  const orbit=node('span',undefined,'persona-orbit');
-  orbit.setAttribute('aria-hidden','true');
-  for(const voice of speakingCast())orbit.append(personaFloat(voice));
+  const orbit=node('div',undefined,'persona-orbit');
+  orbit.setAttribute('role','group');
+  orbit.setAttribute('aria-label','Listener and guide');
+  orbit.append(node('span','Listening','persona-orbit-kicker'));
+  for(const voice of speakingCast()){
+    const item=personaFloat(voice);
+    const role=node('span',voice.role==='archivist'?'Guide':'Listener','persona-float-role');
+    item.insertBefore(role,item.querySelector('.persona-float-name'));
+    orbit.append(item);
+  }
   return orbit;
 }
 function questionCard(episode,objects){
@@ -974,7 +1023,7 @@ function questionCard(episode,objects){
   const wave=node('span',undefined,'question-card-wave');
   wave.setAttribute('aria-hidden','true');
   for(let bar=0;bar<5;bar++)wave.append(node('i'));
-  status.append(wave,node('span',episode.turns.length?'Conversation':'Open question'));
+  status.append(wave,node('span',episode.turns.length?'Prepared exchange':'Open question'));
   const top=node('span',undefined,'question-card-top');
   top.append(status,reasonRow);
   face.append(top);
@@ -1244,6 +1293,7 @@ function renderRoomHeader(source,target,c){
   state.episode=episode;
   const header=$('room-header');header.hidden=false;header.dataset.episode=episode.id;header.dataset.mode=episode.mode;
   $('room-question').textContent=episode.question;
+  paintRoomRoles(episode);
   $('room-kind').textContent=episode.label==='Authored scene'||!episode.label?'':episode.label;
   $('room-status-line').hidden=!$('room-kind').textContent;
   // Show the relationship that led to this room, rather than a generic
@@ -1262,7 +1312,7 @@ function renderRoomHeader(source,target,c){
     card.dataset.point=p.accession;
     card.style.setProperty('--speaker',voices[p.role]||voices.archivist);
     const inspect=node('button',undefined,'object-inspect');inspect.type='button';
-    inspect.setAttribute('aria-label','Inspect collection record: '+p.title+' · '+p.accession);
+    inspect.setAttribute('aria-label','Object speaker · Inspect collection record: '+p.title+' · '+p.accession);
     const media=node('span',undefined,'object-portrait-media'+(visual.label==='Artist diagram'?' is-diagram':''));
     media.setAttribute('aria-hidden','true');
     const placeholder=()=>{const title=objectTitle(p.shortName.slice(0,55),'span');title.classList.add('object-portrait-placeholder');media.replaceChildren(title);media.classList.add('is-placeholder');};
@@ -1279,7 +1329,9 @@ function renderRoomHeader(source,target,c){
     metadata.append(objectTitle(p.shortName,'strong'),arrow);
     inspect.append(media,metadata);
     inspect.addEventListener('click',()=>openEpisodeRecord(p.accession));
-    card.append(inspect);
+    const objectRole=node('span','Object','object-role');
+    objectRole.setAttribute('aria-hidden','true');
+    card.append(inspect,objectRole);
     if(p.accession!==state.seed){
       const hold=node('button','Make subject','object-subject');
       hold.type='button';
@@ -1310,7 +1362,7 @@ function renderRoomHeader(source,target,c){
   replay.setAttribute('aria-pressed','false');
   replay.disabled=episode.mode!=='CURATED_SCRIPT';
   replay.addEventListener('click',()=>{if(state.playing)stop();replayScriptedScene();});
-  cast.append(replay,personaOrbit());
+  cast.append(replay);
   syncMobileRoomStage();
   const evidence=$('episode-evidence');
   evidence.replaceChildren(node('h2','Why these two?'),node('p',episode.rationale),
@@ -1358,13 +1410,17 @@ function renderJuxtaposition(box){
     const bubble=node('article',undefined,'bubble turn side-'+face.side);bubble.dataset.role=turn.role;
     bubble.dataset.point=turn.role==='objectA'?source.accession:turn.role==='objectB'?target.accession:'archivist';
     bubble.style.setProperty('--speaker',voices[turn.role]||voices.archivist);
+    bubble.setAttribute('aria-label',spokenRole(turn.role)+' · '+face.name);
     const img=node('img');img.className='avatar';img.alt='';
     if(face.persona)bindPersonaImage(img,face.persona,'compact',null,'sepia');
     else img.src=face.src;
-    const say=node('div',undefined,'say');say.append(face.persona?node('strong',face.name):objectTitle(face.name,'strong'),objectProse('p',turn.text,[source,target,...(state.episode?.participants||[])]));
+    const say=node('div',undefined,'say');
+    const line=node('span',undefined,'speaker-line');
+    line.append(node('span',spokenRole(turn.role),'speaker-role'),face.persona?node('strong',face.name):objectTitle(face.name,'strong'));
+    say.append(line,objectProse('p',turn.text,[source,target,...(state.episode?.participants||[])]));
     bubble.append(img,say);chat.append(bubble);
   }
-  box.append(chat,listenerQuestion(c.id));
+  box.append(scenePromise(),chat,listenerQuestion(c.id));
   addRelatedQuestionsAction(box);
   $('voice-controls').hidden=$('conversation-panel').hidden;
   setPlayDisabled(state.playing);
@@ -1392,6 +1448,7 @@ function renderConversation(){
     state.episode=null;
     $('room-header').hidden=false;
     $('room-question').textContent='This subject has no conversation in the current view.';
+    paintRoomRoles(null);
     $('room-participants').replaceChildren();
     box.append(node('p','A conversation here needs a shared tag. A path preview is a separate authored comparison, and it stays with its two objects.'),node('button','Return to Making the Engine'));
     const back=box.querySelector('button');
@@ -1403,6 +1460,7 @@ function renderConversation(){
   if(!source||!target){
     $('room-header').hidden=false;
     $('room-question').textContent='This subject has no conversation in the current view.';
+    paintRoomRoles(null);
     box.append(node('p','The two records for this line are not both in the current view.'));
     $('voice-controls').hidden=true;setPlayDisabled(true);return;
   }
@@ -1426,17 +1484,18 @@ function renderConversation(){
     const bubble=node('article',undefined,'bubble turn side-'+face.side);bubble.dataset.role=turn.role;
     bubble.dataset.point=turn.role==='objectA'?source.accession:turn.role==='objectB'?target.accession:'archivist';
     bubble.style.setProperty('--speaker',voices[turn.role]||voices.archivist);
+    bubble.setAttribute('aria-label',spokenRole(turn.role)+' · '+face.name);
     const img=node('img');img.className='avatar';img.alt='';
     if(face.persona)bindPersonaImage(img,face.persona,'compact',null,'sepia');
     else img.src=face.src;
     const say=node('div',undefined,'say');
     const line=node('span',undefined,'speaker-line');
-    line.append(face.persona?node('strong',face.name):objectTitle(face.name,'strong'));
+    line.append(node('span',spokenRole(turn.role),'speaker-role'),face.persona?node('strong',face.name):objectTitle(face.name,'strong'));
     if(turn.role==='objectA'&&c.mode!=='CURATED_EDGE_SCENE')line.append(promptMenu());
     say.append(line,objectProse('p',turn.text,[source,target,...(state.episode?.participants||[])]));
     bubble.append(img,say);chat.append(bubble);
   }
-  if(state.episode.mode==='CURATED_SCRIPT')box.append(chat,listenerQuestion(c.sceneId));
+  if(state.episode.mode==='CURATED_SCRIPT')box.append(scenePromise(),chat,listenerQuestion(c.sceneId));
   if(state.episode.mode==='RESEARCH_PROMPT'){
     state.conversation=null;
     box.append(townhallPanel(source,target,edge));
@@ -1755,7 +1814,7 @@ function updateSpeakingAudio(turn,index,count){
   const person=state.episode?.participants?.find(participant=>participant.role===turn.role);
   const speaker=person?.shortName||(turn.role==='archivist'?'Archivist':turn.speaker||'Voice');
   if(bar){bar.dataset.speaker=turn.role||'';bar.classList.add('playing');}
-  if($('audio-speaker'))$('audio-speaker').textContent=speaker+' speaking';
+  if($('audio-speaker'))$('audio-speaker').textContent=spokenRole(turn.role)+' · '+speaker+' speaking';
   if($('audio-elapsed'))$('audio-elapsed').textContent='Turn '+(index+1)+' of '+count;
 }
 // Mode A, a performed scene, and Mode B, a research-host discussion, stay inactive
@@ -1868,13 +1927,13 @@ function paintReading(){
   const personaLabel=card.id==='museum'?card.label+' · fictional':card.label;
   $('header-perspective')?.setAttribute('aria-controls',mobileLayout()?'mobile-perspective-sheet':'reading-popover');
   if($('header-persona-name'))$('header-persona-name').textContent=personaLabel;
-  $('header-perspective')?.setAttribute('aria-label','Choose perspective, currently '+personaLabel);
+  $('header-perspective')?.setAttribute('aria-label','Choose perspective, currently '+personaLabel+', the listener');
   if($('header-persona-icon'))bindPersonaImage($('header-persona-icon'),card,'compact');
   const dockPortrait=$('reading-portrait');
   if(dockPortrait)bindPersonaImage(dockPortrait,card,'compact');
   if($('reading-name'))$('reading-name').textContent=personaLabel;
   const reading=$('reading-toggle');
-  if(reading)reading.setAttribute('aria-label','Choose perspective, currently '+personaLabel+(card.id==='museum'?' (fictional, not museum staff)':''));
+  if(reading)reading.setAttribute('aria-label','Choose perspective, currently '+personaLabel+', the listener'+(card.id==='museum'?' (fictional, not museum staff)':''));
   const lens=$('room-lens');
   if(lens){
     lens.style.setProperty('--persona',card.color);
@@ -1886,12 +1945,13 @@ function paintReading(){
       const face=$('room-archivist-portrait');
       if(face)bindPersonaImage(face,guide,'compact',null,'sepia');
       archivist.hidden=card.id==='archivist';
+      archivist.setAttribute('aria-label','Guide · Archivist, fictional research voice');
     }
   }
   for(const id of ['room','feed']){
     if($(id+'-perspective-name'))$(id+'-perspective-name').textContent=card.id==='museum'?card.label+' · fictional':card.label;
     const toggle=$(id+'-perspective-toggle');
-    if(toggle)toggle.setAttribute('aria-label','Choose perspective, currently '+card.label+(card.id==='museum'?' (fictional, not museum staff)':''));
+    if(toggle)toggle.setAttribute('aria-label','Choose perspective, currently '+card.label+', the listener'+(card.id==='museum'?' (fictional, not museum staff)':''));
   }
   for(const button of document.querySelectorAll('[data-lens]'))button.setAttribute('aria-pressed',String(button.dataset.lens===state.lens));
   setEditorialPerspective(card.id);
@@ -2166,7 +2226,7 @@ function paintPaths(){
     button.dataset.path=path.id;
     button.setAttribute('aria-pressed',String(state.researchPath?.id===path.id));
     const voices=speakingCast();
-    button.setAttribute('aria-label',path.arc+'. '+shortPathTitle(path.source)+' and '+shortPathTitle(path.target)+'. Proposed pairing. Voices: '+(voices.map(voice=>voice.label).join(', ')||'the selected perspective')+'.');
+    button.setAttribute('aria-label',path.arc+'. '+shortPathTitle(path.source)+' and '+shortPathTitle(path.target)+'. Proposed pairing. Listening: '+(voices.map(voice=>voice.label).join(', ')||'the selected perspective')+'.');
     const voiceRow=node('span',undefined,'path-voices');
     for(const voice of voices){
       const chip=node('span',undefined,'path-voice');
@@ -2186,6 +2246,7 @@ function listenerQuestion(sceneId){
   const card=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
   const section=node('section',undefined,'listener-question');
   section.setAttribute('aria-labelledby','listener-question-heading');
+  if(card?.color)section.style.setProperty('--persona',card.color);
   const heading=node('h2','Listener’s question');
   heading.id='listener-question-heading';
   const img=node('img');
@@ -2193,7 +2254,7 @@ function listenerQuestion(sceneId){
   bindPersonaImage(img,card,'compact',null,'sepia');
   const copy=node('div');
   const question=conversationListenerQuestion(sceneId,card.id)||card.hook;
-  copy.append(heading,node('p',card.label+(card.id==='museum'?' · fictional':''),'listener-question-name'),node('p',question));
+  copy.append(heading,node('p',card.label+(card.id==='museum'?' · fictional':''),'listener-question-name'),node('p','Asked after the objects speak. A different listener asks a different question.','listener-question-note'),node('p',question));
   section.append(img,copy);
   return section;
 }

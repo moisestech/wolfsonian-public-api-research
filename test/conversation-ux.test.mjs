@@ -83,7 +83,7 @@ test('each room gives its two objects a large visual stage and separate ways to 
  assert.match(js,/function openObjectQuestions\(accession\)/);
  assert.match(js,/const currentIds=new Set\(relatedAnchor/);
  assert.match(js,/other\.addEventListener\('click',\(\)=>openObjectQuestions\(p\.accession\)\)/);
- assert.match(js,/box\.append\(chat,listenerQuestion\(c\.id\)\)/);
+ assert.match(js,/box\.append\(scenePromise\(\),chat,listenerQuestion\(c\.id\)\)/);
  assert.match(css,/\.room-participant \.object-inspect/);
  assert.match(css,/\.object-portrait-media/);
  assert.match(css,/@media\(max-width:360px\)/);
@@ -96,7 +96,9 @@ test('object speaker cards show only the object title and record arrow',async()=
  assert.match(js,/metadata\.append\(objectTitle\(p\.shortName,'strong'\),arrow\)/);
  assert.match(js,/node\('span','↗','object-open-arrow'\)/);
  assert.match(js,/arrow\.setAttribute\('aria-hidden','true'\)/);
- assert.match(js,/inspect\.setAttribute\('aria-label','Inspect collection record: '/);
+ assert.match(js,/inspect\.setAttribute\('aria-label','Object speaker · Inspect collection record: '/);
+ assert.match(js,/node\('span','Object','object-role'\)/);
+ assert.match(js,/Prepared exchange/);
  assert.doesNotMatch(js,/metadata\.append\(node\('small',\(i\?'02'/);
  assert.doesNotMatch(js,/p\.accession\+' · Inspect record/);
  assert.doesNotMatch(css,/\.speaker-status/);
@@ -114,6 +116,12 @@ test('mobile perspective controls share one canonical lens and preserve desktop 
  assert.match(js,/mobilePerspectiveSheet\.showModal\(\)/);
  assert.match(js,/\$\('lens'\)\.dispatchEvent\(new Event\('change'\)\)/);
  assert.match(js,/toggle\.setAttribute\('aria-label','Choose perspective, currently '/);
+ assert.match(js,/function scenePromise\(\)/);
+ assert.match(js,/The question above is the one this exchange was written to take up/);
+ assert.match(js,/spokenRole\(turn\.role\)\+' · '\+speaker\+' speaking'/);
+ assert.match(html,/id="room-roles"/);
+ assert.match(html,/id="room-listening"/);
+ assert.match(css,/#room-listening\[hidden\]/);
  assert.match(css,/#room-perspective-toggle/);
  assert.match(css,/#feed-perspective-toggle/);
 });
