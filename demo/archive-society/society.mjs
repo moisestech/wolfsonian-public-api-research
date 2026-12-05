@@ -35,6 +35,7 @@ const state={records:inventedRecords(),seed:'FICTION-01',lens:'family',edge:null
 let applyingVisit=false;
 let playback=0,voiceAbort=null,currentAudio=null,lookupAbort=null,cancelDeviceSpeech=null;
 let listenGeneration=0,publicManifest=EMPTY_MANIFEST,roomRecordings=[];
+let previewTranscripts={},discussionGeneration=0;
 const appearanceKey='archive-dreams-appearance';
 function personaTone(){return document.documentElement.dataset.colorTheme==='light'?'ink':'white';}
 function bindPersonaImage(image,card,variant='compact',fixedTone=null,palette=null){
@@ -107,7 +108,7 @@ function cancelScriptedPreview(){
     .forEach(element=>element.classList.remove('previewing'));
   const replay=$('scene-replay');
   if(replay){
-    replay.textContent='↻';
+    replay.querySelector('.scene-replay-glyph').textContent='↻';
     replay.removeAttribute('data-role');
     replay.setAttribute('aria-pressed','false');
   }
@@ -124,7 +125,7 @@ function markPreviewTurn(role,index){
   const replay=$('scene-replay');
   if(replay){
     replay.dataset.role=role;
-    replay.textContent=role==='objectA'?'→':role==='objectB'?'←':'·';
+    replay.querySelector('.scene-replay-glyph').textContent=role==='objectA'?'→':role==='objectB'?'←':'·';
   }
   if(role==='objectA'||role==='objectB')stage.setSpeaking(
     role==='objectA'?state.conversation?.source:state.conversation?.target);
@@ -172,7 +173,7 @@ function startSceneEntrance(){
     document.querySelectorAll('#conversation-content .chat .turn').forEach((element,i)=>
       animate(element,[{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],220+i*100,240));
     animate(document.querySelector('#room-participants .object-cast-link'),
-      [{opacity:.3,transform:'translate(-50%,-50%) scale(.85)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)'}],160,430);
+      [{opacity:.3},{opacity:1}],160,430);
     // The selected scene performs a short, silent exchange. No transcription
     // is streamed, hidden, or recomputed; Listen remains explicit.
     replayScriptedScene();
@@ -469,18 +470,32 @@ function audioFixture(){
   if(!hook||(location.hostname!=='127.0.0.1'&&location.hostname!=='localhost'))return null;
   return hook;
 }
+async function loadRoomAudioPreview(sceneId){
+  const token=$('access-token')?.value;
+  if(!token)return null;
+  try{
+    const response=await fetch('/api/archive-society/audio/manifest/'+encodeURIComponent(sceneId),{
+      headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',
+      signal:AbortSignal.timeout(5000),
+    });
+    if(!response.ok)return null;
+    const preview=await response.json();
+    return preview?.audience==='protected-preview'&&Array.isArray(preview.manifest?.recordings)?preview:null;
+  }catch{return null;}
+}
 async function showDiscussion(choice){
+  const generation=++discussionGeneration;
   const host=$('research-hosts');
   if(!host)return;
   if(!choice||choice.edition!=='notebooklm'||!choice.transcript){host.hidden=true;host.replaceChildren();return;}
   host.hidden=false;
   host.replaceChildren(node('h2','Research hosts'),node('p','Two AI hosts. This discussion is not spoken by the objects.'));
-  const fixture=audioFixture();
-  let text=fixture?.transcripts?.[choice.transcript.path]||'';
+  let text=previewTranscripts[choice.transcript.path]||'';
   if(!text&&choice.transcript.path.startsWith('/demo/archive-society/audio-text/')){
     try{const response=await fetch(choice.transcript.path);if(response.ok)text=await response.text();}catch{text='';}
   }
   const hash=text?await sha256Hex(text):'';
+  if(generation!==discussionGeneration)return;
   if(hash!==choice.transcript.sha256){host.append(node('p','The discussion transcript is not available for this release.'));return;}
   const transcript=node('pre',text);transcript.id='research-transcript';host.append(transcript);
   const sources=node('ul');
@@ -495,6 +510,7 @@ function leaveRoomAudio(){
   listenGeneration++;
   audioSession.bindScene({sceneId:'',scriptRevision:'',basisRevision:'',turns:[]});
   roomRecordings=[];
+  previewTranscripts={};
   paintListenChoices();
   paintTransport(audioSession.getState());
   void showDiscussion(null);
@@ -511,13 +527,23 @@ async function syncRoomAudio(episode){
   const lines=turns.map(turn=>[turn.speaker,turn.text]);
   const revision=await scriptRevision(sceneId,lines);
   if(generation!==listenGeneration)return;
-  const fixture=audioFixture();
+  if(audioSession.getState().sceneId!==sceneId){
+    audioSession.bindScene({sceneId,scriptRevision:revision,basisRevision:null,turns});
+    roomRecordings=[];
+    previewTranscripts={};
+    paintListenChoices();
+    void showDiscussion(null);
+  }
+  const fixture=audioFixture()||await loadRoomAudioPreview(sceneId);
+  if(generation!==listenGeneration)return;
   const basis=fixture?.basisRevisions?.[sceneId]||null;
   audioSession.bindScene({sceneId,scriptRevision:revision,basisRevision:basis,turns});
   const manifest=fixture?.manifest||publicManifest;
   const transcripts={};
   for(const [path,text] of Object.entries(fixture?.transcripts||{}))transcripts[path]=await sha256Hex(text);
   if(generation!==listenGeneration)return;
+  previewTranscripts=fixture?.transcripts||{};
+  const previousRecording=roomRecordings.find(choice=>choice.edition===audioSession.getState().edition);
   roomRecordings=resolvePlayableEditions({
     audience:fixture?.audience==='protected-preview'?'protected-preview':'public',
     manifest,sceneId,language:'en',
@@ -527,6 +553,10 @@ async function syncRoomAudio(episode){
   });
   const selected=audioSession.getState().edition;
   const choices=editionChoices();
+  const nextRecording=choices.find(choice=>choice.edition===selected);
+  if(previousRecording&&previousRecording.mediaUrl!==nextRecording?.mediaUrl){
+    audioSession.selectEdition(nextRecording||choices[0]||null);
+  }
   if(!audioSession.getState().phase||audioSession.getState().phase==='idle'){
     if(selected&&!choices.some(choice=>choice.edition===selected)&&choices[0])audioSession.selectEdition(choices[0]);
     else if(!selected&&choices[0])audioSession.selectEdition(choices[0]);
@@ -538,32 +568,37 @@ async function syncRoomAudio(episode){
 const audioSession=createPlaybackController({
   createMedia(){
     const audio=new Audio();
-    audio.preload='none';
+    audio.preload='metadata';
+    const request=new AbortController();
     let revoke='';
     return {
       async load(url){
         if(revoke){URL.revokeObjectURL(revoke);revoke='';}
+        let source=url;
         if(url.startsWith('/')){
           const headers={};
           const token=$('access-token')?.value;
           if(token)headers.Authorization='Bearer '+token;
-          const response=await fetch(url,{headers,credentials:'omit'});
+          const response=await fetch(url,{headers,credentials:'omit',cache:'no-store',redirect:'error',signal:request.signal});
           if(!response.ok)throw new Error('This recording could not be loaded ('+response.status+'). The written transcript is still available.');
           if(!(response.headers.get('content-type')||'').toLowerCase().startsWith('audio/'))throw new Error('The recording was not audio. The written transcript is still available.');
-          revoke=URL.createObjectURL(await response.blob());
-          audio.src=revoke;
-        }else audio.src=url;
+          const blob=await response.blob();
+          request.signal.throwIfAborted();
+          revoke=URL.createObjectURL(blob);
+          source=revoke;
+        }
         await new Promise((resolve,reject)=>{
           const done=()=>{audio.removeEventListener('loadedmetadata',done);audio.removeEventListener('error',fail);resolve();};
           const fail=()=>{audio.removeEventListener('loadedmetadata',done);audio.removeEventListener('error',fail);reject(new Error('This recording could not be read. The written transcript is still available.'));};
           audio.addEventListener('loadedmetadata',done);
           audio.addEventListener('error',fail);
+          audio.src=source;
         });
         return {durationMs:Math.round((audio.duration||0)*1000)};
       },
       play(){return audio.play();},
       pause(){audio.pause();},
-      stop(){audio.pause();audio.removeAttribute('src');if(revoke){URL.revokeObjectURL(revoke);revoke='';}},
+      stop(){request.abort();audio.pause();audio.removeAttribute('src');if(revoke){URL.revokeObjectURL(revoke);revoke='';}},
       seek(ms){audio.currentTime=ms/1000;},
       subscribe(handlers){audio.ontimeupdate=()=>handlers.time(Math.round(audio.currentTime*1000));audio.onended=()=>handlers.ended();audio.onerror=()=>handlers.error();},
     };
@@ -1058,29 +1093,11 @@ function placeZoomStage(){
 // The mobile reading surface owns both the objects and dialogue. Desktop
 // retains the independent, fixed-height scene header and transcript scroller.
 const readingScroller=()=>document.querySelector('.rail-scroll');
-function syncMobileRoomStage(){
-  const header=$('room-header'),scroller=readingScroller();
-  if(!header||!scroller)return;
-  if(!mobileLayout()||header.hidden){
-    header.classList.remove('is-compact');
-    header.style.removeProperty('--room-image-height');
-    scroller.style.removeProperty('--room-scroll-offset');
-    return;
-  }
-  const extent=220,progress=Math.min(1,Math.max(0,scroller.scrollTop)/extent);
-  const expanded=Math.min(320,Math.max(175,window.innerHeight*0.37));
-  const compact=68;
-  header.style.setProperty('--room-image-height',Math.round(expanded+(compact-expanded)*progress)+'px');
-  // Retain the opening text's scroll position as the cards contract.
-  scroller.style.setProperty('--room-scroll-offset',Math.round(extent*progress)+'px');
-  header.classList.toggle('is-compact',progress>=.96);
-}
 function placeRoomHeader(){
   const header=$('room-header'),scroller=readingScroller(),stage=$('space-stage');
   if(!header||!scroller||!stage)return;
   if(mobileLayout()&&header.parentElement!==scroller)scroller.prepend(header);
   else if(!mobileLayout()&&header.parentElement===scroller)stage.before(header);
-  syncMobileRoomStage();
 }
 function syncMobileLayout(){
   $('map-toggle')?.setAttribute('aria-controls',mobileLayout()?'data-filter':'map-popover');
@@ -1587,9 +1604,12 @@ function renderRoomHeader(source,target,c){
     }
     return card;
   }));
-  // The connection itself is a compact replay affordance: preserves the
-  // two large object cards and doesn't add an extra row to a 320px screen.
-  const replay=node('button','↻','object-cast-link');
+  // Replay moves below the cast on mobile so it cannot cover either object.
+  const replay=node('button',undefined,'object-cast-link');
+  const replayGlyph=node('span','↻','scene-replay-glyph');
+  replayGlyph.setAttribute('aria-hidden','true');
+  replay.append(replayGlyph);
+  replay.append(node('span','Replay','mobile-room-action-label'));
   replay.id='scene-replay';replay.type='button';
   replay.title='Replay the scripted exchange (silent)';
   replay.setAttribute('aria-label','Replay scripted exchange without audio');
@@ -1597,7 +1617,6 @@ function renderRoomHeader(source,target,c){
   replay.disabled=episode.mode!=='CURATED_SCRIPT';
   replay.addEventListener('click',()=>{if(state.playing)stop();replayScriptedScene();});
   cast.append(replay);
-  syncMobileRoomStage();
   const evidence=$('episode-evidence');
   evidence.replaceChildren(node('h2','Why these two?'),node('p',episode.rationale),
     node('p','The voices are artist-authored interpretations, not historical speech or live autonomous AI. Shared tags do not establish contact, influence, or shared storage.'));
@@ -1666,7 +1685,6 @@ function renderConversation(){
   paintSubjectRing('');
   state.conversation=null;
   $('room-header').hidden=true;
-  syncMobileRoomStage();
   clearScene();
   if(state.researchPath){renderJuxtaposition(box);return;}
   if(state.hover?.kind==='identity'){
@@ -2136,6 +2154,7 @@ function applyCastOpen(open){
   if(header)header.classList.toggle('is-cast-open',open);
   if(toggle){
     toggle.setAttribute('aria-expanded',String(open));
+    toggle.querySelector('.mobile-room-action-label').textContent=open?'Hide cast':'Show cast';
     toggle.setAttribute('aria-label',open?'Show the compact cast':'Show the records and perspective');
   }
 }
@@ -2737,7 +2756,6 @@ window.addEventListener('resize',()=>{
   if(seed&&!seed.hidden)placePanel('seed');
   syncSubjectFocus();
 });
-readingScroller()?.addEventListener('scroll',syncMobileRoomStage,{passive:true});
 // Observe the application's actual scrolling panels, not wheel gestures or graph panning.
 const headerScrollPositions=new WeakMap();
 let headerScrollDirection=0,headerScrollDistance=0,headerSettlingUntil=0;
@@ -2917,7 +2935,12 @@ $('admin-toggle')?.addEventListener('click',()=>{
   if(willOpen)$('admin-close')?.focus();
 });
 $('admin-close')?.addEventListener('click',()=>closeAdmin());
-$('access-token').addEventListener('input',()=>sessionStorage.setItem('archive-demo-token',$('access-token').value));
+$('access-token').addEventListener('input',()=>{
+  sessionStorage.setItem('archive-demo-token',$('access-token').value);
+  if(roomRecordings.some(choice=>choice.mediaUrl.startsWith('/')))leaveRoomAudio();
+  else listenGeneration++;
+});
+$('access-token').addEventListener('change',()=>void syncRoomAudio(state.episode));
 if(sessionStorage.getItem('archive-demo-token'))$('access-token').value=sessionStorage.getItem('archive-demo-token');
 window.addEventListener('beforeunload',()=>{stop();});
 const START_ACCESSION='85.4.64.43';

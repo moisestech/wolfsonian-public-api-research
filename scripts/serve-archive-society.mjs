@@ -6,6 +6,11 @@ import { handleArchiveService } from '../server/archive-services.mjs';
 import { handleProtectedAudio } from '../server/protected-audio.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const configuredAudioRoot=process.env.ARCHIVE_PROTECTED_AUDIO_ROOT;
+const audioRoot=configuredAudioRoot?await realpath(configuredAudioRoot).catch(()=>''):'';
+if(audioRoot&&(audioRoot===root||audioRoot.startsWith(root+sep))){
+  throw new Error('ARCHIVE_PROTECTED_AUDIO_ROOT must be outside the repository.');
+}
 export const objectImageRoot=resolve(root,'../wolfsonian-public-api-research/data/data-images-wolfsonian-archive-dreams-in-public');
 const types={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8','.csv':'text/csv; charset=utf-8','.json':'application/json; charset=utf-8'};
 export function objectImageName(urlPath){
@@ -19,7 +24,7 @@ export const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   const api=/^\/api\/archive-society\/(status|lakehouse|voice)$/.exec(url.pathname);
   if(api)return handleArchiveService(api[1],req,res);
-  if(url.pathname.startsWith('/api/archive-society/audio/'))return handleProtectedAudio(req,res,{env:process.env,root:process.env.ARCHIVE_PROTECTED_AUDIO_ROOT||''});
+  if(url.pathname.startsWith('/api/archive-society/audio/'))return handleProtectedAudio(req,res,{root:audioRoot});
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);return res.end();}
   let path;
   try{path=decodeURIComponent(url.pathname);}catch{res.writeHead(400);return res.end();}
