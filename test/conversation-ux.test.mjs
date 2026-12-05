@@ -181,7 +181,8 @@ test('silent scene preview uses a separate role state from actual audio playback
  assert.match(app,/import \{ scriptedScenePlan \}/);
  assert.match(app,/function replayScriptedScene\(\)/);
  assert.match(app,/function cancelScriptedPreview\(\)/);
- assert.match(app,/const replay=node\('button','↻','object-cast-link'\)/);
+ assert.match(app,/const replay=node\('button',undefined,'object-cast-link'\)/);
+ assert.match(app,/replay.append\(replayGlyph\)/);
  assert.match(app,/replay\.setAttribute\('aria-label','Replay scripted exchange without audio'\)/);
  assert.match(app,/replay\.disabled=episode\.mode!=='CURATED_SCRIPT'/);
  assert.match(app,/replay\.addEventListener\('click',/);

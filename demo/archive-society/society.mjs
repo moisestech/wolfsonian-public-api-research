@@ -108,7 +108,7 @@ function cancelScriptedPreview(){
     .forEach(element=>element.classList.remove('previewing'));
   const replay=$('scene-replay');
   if(replay){
-    replay.textContent='↻';
+    replay.querySelector('.scene-replay-glyph').textContent='↻';
     replay.removeAttribute('data-role');
     replay.setAttribute('aria-pressed','false');
   }
@@ -125,7 +125,7 @@ function markPreviewTurn(role,index){
   const replay=$('scene-replay');
   if(replay){
     replay.dataset.role=role;
-    replay.textContent=role==='objectA'?'→':role==='objectB'?'←':'·';
+    replay.querySelector('.scene-replay-glyph').textContent=role==='objectA'?'→':role==='objectB'?'←':'·';
   }
   if(role==='objectA'||role==='objectB')stage.setSpeaking(
     role==='objectA'?state.conversation?.source:state.conversation?.target);
@@ -173,7 +173,7 @@ function startSceneEntrance(){
     document.querySelectorAll('#conversation-content .chat .turn').forEach((element,i)=>
       animate(element,[{opacity:.35,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],220+i*100,240));
     animate(document.querySelector('#room-participants .object-cast-link'),
-      [{opacity:.3,transform:'translate(-50%,-50%) scale(.85)'},{opacity:1,transform:'translate(-50%,-50%) scale(1)'}],160,430);
+      [{opacity:.3},{opacity:1}],160,430);
     // The selected scene performs a short, silent exchange. No transcription
     // is streamed, hidden, or recomputed; Listen remains explicit.
     replayScriptedScene();
@@ -1093,29 +1093,11 @@ function placeZoomStage(){
 // The mobile reading surface owns both the objects and dialogue. Desktop
 // retains the independent, fixed-height scene header and transcript scroller.
 const readingScroller=()=>document.querySelector('.rail-scroll');
-function syncMobileRoomStage(){
-  const header=$('room-header'),scroller=readingScroller();
-  if(!header||!scroller)return;
-  if(!mobileLayout()||header.hidden){
-    header.classList.remove('is-compact');
-    header.style.removeProperty('--room-image-height');
-    scroller.style.removeProperty('--room-scroll-offset');
-    return;
-  }
-  const extent=220,progress=Math.min(1,Math.max(0,scroller.scrollTop)/extent);
-  const expanded=Math.min(320,Math.max(175,window.innerHeight*0.37));
-  const compact=68;
-  header.style.setProperty('--room-image-height',Math.round(expanded+(compact-expanded)*progress)+'px');
-  // Retain the opening text's scroll position as the cards contract.
-  scroller.style.setProperty('--room-scroll-offset',Math.round(extent*progress)+'px');
-  header.classList.toggle('is-compact',progress>=.96);
-}
 function placeRoomHeader(){
   const header=$('room-header'),scroller=readingScroller(),stage=$('space-stage');
   if(!header||!scroller||!stage)return;
   if(mobileLayout()&&header.parentElement!==scroller)scroller.prepend(header);
   else if(!mobileLayout()&&header.parentElement===scroller)stage.before(header);
-  syncMobileRoomStage();
 }
 function syncMobileLayout(){
   $('map-toggle')?.setAttribute('aria-controls',mobileLayout()?'data-filter':'map-popover');
@@ -1622,9 +1604,12 @@ function renderRoomHeader(source,target,c){
     }
     return card;
   }));
-  // The connection itself is a compact replay affordance: preserves the
-  // two large object cards and doesn't add an extra row to a 320px screen.
-  const replay=node('button','↻','object-cast-link');
+  // Replay moves below the cast on mobile so it cannot cover either object.
+  const replay=node('button',undefined,'object-cast-link');
+  const replayGlyph=node('span','↻','scene-replay-glyph');
+  replayGlyph.setAttribute('aria-hidden','true');
+  replay.append(replayGlyph);
+  replay.append(node('span','Replay','mobile-room-action-label'));
   replay.id='scene-replay';replay.type='button';
   replay.title='Replay the scripted exchange (silent)';
   replay.setAttribute('aria-label','Replay scripted exchange without audio');
@@ -1632,7 +1617,6 @@ function renderRoomHeader(source,target,c){
   replay.disabled=episode.mode!=='CURATED_SCRIPT';
   replay.addEventListener('click',()=>{if(state.playing)stop();replayScriptedScene();});
   cast.append(replay);
-  syncMobileRoomStage();
   const evidence=$('episode-evidence');
   evidence.replaceChildren(node('h2','Why these two?'),node('p',episode.rationale),
     node('p','The voices are artist-authored interpretations, not historical speech or live autonomous AI. Shared tags do not establish contact, influence, or shared storage.'));
@@ -1701,7 +1685,6 @@ function renderConversation(){
   paintSubjectRing('');
   state.conversation=null;
   $('room-header').hidden=true;
-  syncMobileRoomStage();
   clearScene();
   if(state.researchPath){renderJuxtaposition(box);return;}
   if(state.hover?.kind==='identity'){
@@ -2171,6 +2154,7 @@ function applyCastOpen(open){
   if(header)header.classList.toggle('is-cast-open',open);
   if(toggle){
     toggle.setAttribute('aria-expanded',String(open));
+    toggle.querySelector('.mobile-room-action-label').textContent=open?'Hide cast':'Show cast';
     toggle.setAttribute('aria-label',open?'Show the compact cast':'Show the records and perspective');
   }
 }
@@ -2772,7 +2756,6 @@ window.addEventListener('resize',()=>{
   if(seed&&!seed.hidden)placePanel('seed');
   syncSubjectFocus();
 });
-readingScroller()?.addEventListener('scroll',syncMobileRoomStage,{passive:true});
 // Observe the application's actual scrolling panels, not wheel gestures or graph panning.
 const headerScrollPositions=new WeakMap();
 let headerScrollDirection=0,headerScrollDistance=0,headerSettlingUntil=0;
