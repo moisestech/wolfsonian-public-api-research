@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "audience": "staff-demo",
+  "reviewStatus": "pending",
+  "recordings": [
+    {
+      "sceneId": "globe-and-theme-center",
+      "takeId": "uploaded-8da2a10c199b",
+      "title": "How Two Objects Framed the World",
+      "durationMs": 258485,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760932/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_03_How_much_of_a_world_fits_inside_an_object__How_Two_Objects_Framed_the_World_k9jctu.m4a",
+      "sha256": "8da2a10c199bdc2adb1600c0ee7c818ea2a151e5374c651232a15abb161fb5b7",
+      "audioSha256": "13ed8e0524012e031a18507bbe3a2eef3186be48a784805289a706d7d38bfa95",
+      "alternateUploads": [],
+      "researchOnly": true
+    },
+    {
+      "sceneId": "poster-and-program",
+      "takeId": "uploaded-c3bcb78fbf67",
+      "title": "Who Was the 1939 World's Fair For",
+      "durationMs": 99335,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760883/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_04_Who_gets_to_say_the_future_is_open__Who_Was_the_1939_World_s_Fair_For_bgnxef.m4a",
+      "sha256": "c3bcb78fbf6734d96f047218eb20887989fc6d971f87be40142612acb7031e41",
+      "audioSha256": "a78c38c0ff057f7d7b4bd25cb1d3793d2aeccbf9faa83466dbdfa522bf5a69ae",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "poster-and-theme-center",
+      "takeId": "uploaded-7c88732ca9e9",
+      "title": "Selling the 1939 World of Tomorrow",
+      "durationMs": 100937,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760882/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive-Society-06-Can-a-poster-invite-you-into-a-future-that-has-not-happened-yet_Selling_the_1939_World_of_Tomorrow_ovmwt0.m4a",
+      "sha256": "7c88732ca9e933bf3cb0cbf44d55dc434d87805fc0cd62c6046c4e28e3796d97",
+      "audioSha256": "5603da635dc96cfab7904b00abcabaacb2ff8cc35f7288365cb64073bab829bb",
+      "alternateUploads": [
+        "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760879/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_06_Can_a_poster_invite_you_into_a_future_that_has_not_happened_yet__Selling_the_1939_World_of_Tomorrow_phmoyg.m4a"
+      ],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "poster-and-theme-center",
+      "takeId": "uploaded-f2f30d746f46",
+      "title": "How Limousines Sold the 1939 World's Fair",
+      "durationMs": 227881,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760913/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive-Society-06-Can-a-poster-invite-you-into-a-future-that-has-not-happened-yet_How_Limousines_Sold_the_1939_World_s_Fair_apqzyu.m4a",
+      "sha256": "f2f30d746f46b84740020a62fa70f3f927da74076f389e29ea99bdb1594ee52e",
+      "audioSha256": "af36aa73e8b78ed78d692fe14454f501ce042a2913f742e069bfb3e5a8ef2c3d",
+      "alternateUploads": [
+        "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760905/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_06_Can_a_poster_invite_you_into_a_future_that_has_not_happened_yet__How_Limousines_Sold_the_1939_World_s_Fair_jyhixw.m4a"
+      ],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "program-and-booklet",
+      "takeId": "uploaded-79294bed1ec5",
+      "title": "When World's Fair Promises Become Souvenirs",
+      "durationMs": 314329,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760936/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_02_When_does_a_promise_become_a_souvenir__When_World_s_Fair_Promises_Become_Souvenirs_xunozk.m4a",
+      "sha256": "79294bed1ec53f34b0777c48092a2be811113fd5272ad9591c6e59a01993a4c4",
+      "audioSha256": "7ef30ea3133f9bffb12f2411ccc8cd7fca6d41ed676b56db7552562a2cbb7488",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "radio-and-television",
+      "takeId": "uploaded-2cb0c55b5e1c",
+      "title": "Domestic invitation",
+      "durationMs": 91138,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760884/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_01_When_does_a_household_become_an_audience__Domestic_invitation_z1nzpk.m4a",
+      "sha256": "2cb0c55b5e1c0d04e685958e0b1b56a4992b83480b4b88736dd807b2e039e6fc",
+      "audioSha256": "862141aaaf411f780cea75490639e525356076585f588ebdda9a98e71acd9596",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "radio-and-television",
+      "takeId": "uploaded-67de28806533",
+      "title": "Who is paying attention?",
+      "durationMs": 255211,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760924/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_01_When_does_a_household_become_an_audience__Who_is_paying_attention_yxcci7.m4a",
+      "sha256": "67de288065330259c6235db703266499d8bb00ba417e95db912c23ddbef15f09",
+      "audioSha256": "33f624c4abe84f5367c5a01e599842484de774e7e4331400c6d7aa9e27ccdbcb",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "radio-meets-futurama",
+      "takeId": "uploaded-93e65945e79b",
+      "title": "Radio Dials and Futurama Conveyor Belts",
+      "durationMs": 276178,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760933/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive-Society-07_Can-you-change-the-channel-on-tomorrow_Radio_Dials_and_Futurama_Conveyor_Belts_nx6sgq.m4a",
+      "sha256": "93e65945e79bfa26dc2c687b52158e6903fe12e1edb3c8b32fd2b2b0118ad244",
+      "audioSha256": "16886b1ca6409dbb135d63e930955adda2450965df4b29156fd9ee421e16f199",
+      "alternateUploads": [
+        "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760922/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_07_Can_you_change_the_channel_on_tomorrow__Radio_Dials_and_Futurama_Conveyor_Belts_s0udkf.m4a"
+      ],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "television-and-booklet",
+      "takeId": "uploaded-c8d21198bece",
+      "title": "1939 World's Fair TV and Futurama Booklet",
+      "durationMs": 208817,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760926/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_08_Can_tomorrow_survive_being_turned_into_a_souvenir__1939_World_s_Fair_TV_and_Futurama_Booklet_loc9on.m4a",
+      "sha256": "c8d21198becec33200f715478a69abed1e852ae7d1d23acb72ff08a95660e71e",
+      "audioSha256": "a8825ee6d47ad80551f47c902431b53294052d93ecff5057866e4e478a79f287",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "which-future-is-refused",
+      "takeId": "uploaded-b53b412fdd58",
+      "title": "The 1939 World's Fair Rejected Fascist Warning",
+      "durationMs": 187803,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760901/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_09_Which_future_is_refused__The_1939_World_s_Fair_Rejected_Fascist_Warning_rltcbj.m4a",
+      "sha256": "b53b412fdd58b695534f65d847b6911a10685bd0d507f63bd6e082f4930018cb",
+      "audioSha256": "fd25f32028c9d318e0808c8149e7b1d3133fcacda8cc1cd93c9f1819cbc9e2f8",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "who-narrates-tomorrow",
+      "takeId": "uploaded-bccfa8a1dc90",
+      "title": "Harlem's Alternative to GM's Futurama",
+      "durationMs": 114799,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760883/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_10_Who_narrates_tomorrow__Harlem_s_Alternative_to_GM_s_Futurama_j46rw7.m4a",
+      "sha256": "bccfa8a1dc909ab35d5005e6d8ba42994c653db7f1bdcc47f62224eea0d10b98",
+      "audioSha256": "11e2c79e6bb77b8615921d62520b6328972070300ddc5fc76a9d377b7b587b32",
+      "alternateUploads": [],
+      "researchOnly": false
+    },
+    {
+      "sceneId": "who-narrates-tomorrow",
+      "takeId": "uploaded-b0e64d231c0a",
+      "title": "GM Futurama Versus Harlem Hospitality Tours",
+      "durationMs": 195558,
+      "mediaUrl": "https://res.cloudinary.com/dck5rzi4h/video/upload/v1796760899/art/moisestech-website/research/wolfsonian-fellowship/audio/Archive_Society_10_Who_narrates_tomorrow__GM_Futurama_Versus_Harlem_Hospitality_Tours_mpe38r.m4a",
+      "sha256": "b0e64d231c0aad5bbc1841df21979b1246d5f5509f40aea15b93b214e51abe8d",
+      "audioSha256": "1e0220dff4f5732a1c5de1083090ab0bb7be5f863bcded0c44f332fd80cdc589",
+      "alternateUploads": [],
+      "researchOnly": false
+    }
+  ]
+}

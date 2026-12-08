@@ -1644,3 +1644,9 @@ html[data-color-theme="light"] .browse-tab[aria-current="page"]::after{backgroun
 .archive-help-dialog summary { padding: 12px 0 }
 .archive-help-dialog details p { margin: 0 0 14px }
 .guide-example-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
+
+.listen-takes { margin:12px 0; font:14px/1.4 system-ui,sans-serif }
+.listen-takes label { margin:0 0 6px; font:650 14px/1.4 system-ui,sans-serif }
+.listen-takes select { min-height:44px; font:16px/1.4 system-ui,sans-serif; max-width:100% }
+.listen-takes p { margin:8px 0; font:13px/1.4 system-ui,sans-serif }
+@media(max-width:800px){#listen-takes{display:none}}
