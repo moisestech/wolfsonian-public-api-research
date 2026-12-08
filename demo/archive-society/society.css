@@ -1622,7 +1622,7 @@ html[data-color-theme="light"] .browse-tab[aria-current="page"]::after{backgroun
   background: transparent;
   font: 650 14px/1.2 system-ui,sans-serif;
 }
-#archive-help,#guide-start,#guide-next,#guide-replay {
+#archive-help,#guide-start,#guide-next,[data-guide-example] {
   background: var(--teal);
   color: var(--ink);
   border-radius: 7px;
@@ -1643,4 +1643,4 @@ html[data-color-theme="light"] .browse-tab[aria-current="page"]::after{backgroun
 .archive-help-dialog details { border-top: 1px solid var(--line) }
 .archive-help-dialog summary { padding: 12px 0 }
 .archive-help-dialog details p { margin: 0 0 14px }
-#guide-replay { margin: 10px 0 }
+.guide-example-options { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 }
