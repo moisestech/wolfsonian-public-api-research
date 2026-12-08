@@ -233,7 +233,7 @@ test('a research recording never lights an object and a scene change resets the 
   assert.equal(controller.getState().phase, 'idle');
 });
 
-test('protected audio rejects anonymous requests and serves a pinned range', async () => {
+test('protected audio rejects anonymous requests and unreviewed files even when present', async () => {
   const root = await mkdtemp(join(tmpdir(), 'archive-audio-'));
   const revision = 'e'.repeat(64);
   const directory = join(root, 'program-and-booklet', 'elevenlabs', 'en', revision);
@@ -249,12 +249,8 @@ test('protected audio rejects anonymous requests and serves a pinned range', asy
     assert.equal(anonymous.status, 401);
     const wrong = await fetch('http://127.0.0.1:' + port + path.replace(revision, 'f'.repeat(64)), { headers: { Authorization: 'Bearer ' + TOKEN } });
     assert.equal(wrong.status, 404);
-    const ranged = await fetch('http://127.0.0.1:' + port + path, { headers: { Authorization: 'Bearer ' + TOKEN, Range: 'bytes=1-3' } });
-    assert.equal(ranged.status, 206);
-    assert.equal(ranged.headers.get('content-type'), 'audio/mpeg');
-    assert.match(ranged.headers.get('cache-control'), /private/);
-    assert.equal(ranged.headers.get('content-range'), 'bytes 1-3/8');
-    assert.equal(Buffer.from(await ranged.arrayBuffer()).length, 3);
+    const unreviewed = await fetch('http://127.0.0.1:' + port + path, { headers: { Authorization: 'Bearer ' + TOKEN, Range: 'bytes=1-3' } });
+    assert.equal(unreviewed.status, 404);
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
