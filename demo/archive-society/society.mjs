@@ -462,6 +462,7 @@ function paintListenChoices(){
   const select=choice=>{audioSession.selectEdition(choice);paintListenChoices();paintTransport(audioSession.getState());void showDiscussion(choice);};
   if($('listen-editions'))paintEditionChoices($('listen-editions'),{choices,selected,group:'listen-edition-rail',onSelect:select});
   if($('listen-sheet-editions'))paintEditionChoices($('listen-sheet-editions'),{choices,selected,group:'listen-edition-sheet',onSelect:select});
+  $('listen-notebooklm-note').hidden=choices.some(choice=>choice.edition==='notebooklm');
   const sheetPlay=$('listen-sheet-play');
   if(sheetPlay)sheetPlay.disabled=!selected&&!choices.length;
 }
@@ -969,6 +970,13 @@ function onGraphSelect(id){
 function onGraphLink(sourceId, targetId){
   if(roomMode())return;
   const edge=state.view?.edges.find(item=>(item.source===sourceId&&item.target===targetId)||(item.source===targetId&&item.target===sourceId));
+  if(edge&&state.researchPath&&edge.id===state.researchPath.edge.id){
+    setPanel('conversation');
+    setMobileView('space');
+    $('room-question')?.focus({preventScroll:true});
+    commitVisit('push');
+    return;
+  }
   if(edge)showEdge(edge);
 }
 function stagePlate(rec, kind, speaker){
@@ -1503,7 +1511,7 @@ function leaveHallForRail(){
   setZoomT(34);
   syncMobileNavigation();
 }
-function openEpisodeRecord(accession){
+function openEpisodeRecord(accession,historyMode='push'){
   // Record keeps a recorded position and restarts an interrupted device turn on resume.
   cancelSceneEntrance();
   audioSession.pauseForOverlay();
@@ -1511,7 +1519,7 @@ function openEpisodeRecord(accession){
   state.recordAccession=accession;
   renderRecord();setPanel('record');closeConversationSheet();
   document.querySelector('.rail-scroll').scrollTop=0;
-  commitVisit('push');
+  commitVisit(historyMode);
 }
 function paintConnection(connection){
   const desc=$('room-description');
@@ -2892,7 +2900,7 @@ function closeAdmin(){
   admin.hidden=true;
   $('admin-toggle')?.setAttribute('aria-expanded','false');
 }
-document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeSourceNote();closeConversationSheet();closePromptSheet();closeAdmin();closeListenSheet();}});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeSheet();closeSourceNote();closeConversationSheet();closePromptSheet();closeAdmin();closeListenSheet();}});
 $('restore').addEventListener('click',()=>{invalidateData();state.records=inventedRecords();state.seed=state.records[0].accession;$('search').value='';$('atlas-mode').checked=false;categories();options();fit();render();message('import-status','Invented example restored.');});
 $('csv-file').addEventListener('change',async e=>{
   const file=e.target.files[0];if(!file)return;
@@ -3043,3 +3051,158 @@ restoreVisit(arrival);
 if(location.search)commitVisit('replace');
 // The default Townhall field is available immediately on arrival.
 if(arrival.subject&&!subjectInSociety(arrival.subject)&&!arrival.path)message('import-status','Requested accession is not in the loaded set. No identity was assumed.');
+
+const GUIDE_EXAMPLES={
+  'radio-and-television':{
+    first:['radio','XX1990.1484'],
+    second:['television','2012.6.1'],
+    records:'A Sparton radio and an RCA Victor television both brought media into the home. Read the names, dates and accession numbers before imagining who might have gathered around them.',
+    room:'The radio asks how you’d know who listened. The television asks who gets to answer back. Scroll to read their whole imagined exchange.',
+    evidence:'The records give us dates, designers and materials. They leave open who owned these two sets or who sat in front of them.',
+  },
+  'program-and-booklet':{
+    first:['program','86.19.57'],
+    second:['booklet','XB1992.1640'],
+    records:'Compare the 1939 Your World of Tomorrow program for the Theme Center with the 1940 Futurama booklet associated with General Motors’ separate exhibit. Find each date and accession in Record.',
+    room:'The program addresses the reader directly. The booklet asks what keeping a souvenir can prove about a promised future. Scroll to read their whole imagined exchange.',
+    evidence:'The checklist identifies two distinct publications. It leaves open whether they shared a reader, how anyone encountered them, and what anyone took away from them.',
+  },
+};
+const GUIDE_INVITATION_KEY='archive-society-guide-invitation-v2';
+const guide=$('archive-guide');
+const helpDialog=$('archive-help-dialog');
+let guideIndex=0;
+let guidePath=pathById('radio-and-television');
+let guideSteps=[];
+
+function openGuidedRoom(){
+  if(state.researchPath?.id!==guidePath.id||townhallGraphOpen())openResearchPath(guidePath.id);
+  setPanel('conversation');
+  setMobileView('space');
+  readingScroller().scrollTop=0;
+  commitVisit('replace');
+}
+function chooseGuidedLens(lens,showQuestion=false){
+  $('lens').value=lens;
+  $('lens').dispatchEvent(new Event('change'));
+  if(showQuestion)$('listener-question-heading')?.scrollIntoView({block:'center'});
+}
+function buildGuideSteps(example){
+  const [firstName,firstAccession]=example.first;
+  const [secondName,secondAccession]=example.second;
+  return [
+    {
+      title:'Start with two collection records',
+      description:example.records,
+      enter:()=>openEpisodeRecord(firstAccession,'replace'),
+      actions:[
+        ['Show '+secondName+' record',()=>openEpisodeRecord(secondAccession,'replace')],
+        ['Show '+firstName+' record',()=>openEpisodeRecord(firstAccession,'replace')],
+      ],
+    },
+    {
+      title:guidePath.arc,
+      description:example.room,
+      enter:openGuidedRoom,
+      actions:[['Replay written turns',()=>{stop();replayScriptedScene();}]],
+    },
+    {
+      title:'Change who is listening',
+      description:'The objects speak first. Family and Archivist offer different follow-up questions. Try Archivist and look for the listener turn after the two objects.',
+      enter:()=>{openGuidedRoom();chooseGuidedLens('family');},
+      actions:[
+        ['Try Archivist',()=>chooseGuidedLens('archivist',true)],
+        ['Try Family',()=>chooseGuidedLens('family',true)],
+      ],
+    },
+    {
+      title:'Check the evidence',
+      description:example.evidence+' Open Evidence to see the basis and limits of the artist’s comparison.',
+      enter:openGuidedRoom,
+      actions:[['Open Evidence',()=>$('conversation-head').click()]],
+    },
+    {
+      title:'Find this pair on the map',
+      description:'The tether marks the artist’s pairing. Select the line between the '+firstName+' and '+secondName+' to open this conversation, or use the button below.',
+      enter:()=>{openGuidedRoom();$('space-room').click();},
+      actions:[
+        ['Open this room',openGuidedRoom],
+        ['Show the map',()=>$('space-room').click()],
+      ],
+    },
+    {
+      title:'Browse Society and Filters',
+      description:'Society lists the questions you can explore. Filters change which objects, groups or connections you see. Return to Room to read the current exchange.',
+      enter:browseAll,
+      actions:[['Open Filters',()=>$('map-toggle').click()]],
+    },
+    {
+      title:'Listen to a separate research discussion',
+      description:'NotebookLM’s two AI hosts discuss selected sources. Their Audio Overview is separate from the imagined object dialogue. Open Listen to check which editions are available for this room.',
+      enter:openGuidedRoom,
+      actions:[['Open Listen',openListenSheet]],
+    },
+  ];
+}
+function showGuideStep(index){
+  guideIndex=index;
+  const step=guideSteps[index];
+  closeDataFilter();
+  closeSheet();
+  closeConversationSheet();
+  step.enter();
+  $('guide-title').textContent=step.title;
+  $('guide-description').textContent=step.description;
+  $('guide-progress').textContent=(index+1)+' of '+guideSteps.length;
+  $('guide-back').hidden=index===0;
+  $('guide-next').textContent=index===guideSteps.length-1?'Finish':'Next';
+  const action=$('guide-action');
+  let actionIndex=0;
+  action.hidden=!step.actions.length;
+  action.textContent=step.actions[0]?.[0]||'';
+  action.onclick=event=>{
+    const actions=step.actions;
+    actions[actionIndex][1]();
+    actionIndex=(actionIndex+1)%actions.length;
+    action.textContent=actions[actionIndex][0];
+    if(!$('data-filter').hidden||!$('map-popover').hidden||$('listen-sheet').open||!$('conversation-sheet').hidden)event.stopPropagation();
+    else action.focus({preventScroll:true});
+  };
+  $('guide-title').focus({preventScroll:true});
+}
+function dismissGuideInvitation(){
+  $('guide-invitation').hidden=true;
+  try{localStorage.setItem(GUIDE_INVITATION_KEY,'1');}catch{}
+}
+function endGuide(){
+  guide.hidden=true;
+  closeSheet();
+  closeDataFilter();
+  closeConversationSheet();
+  $('archive-help').focus({preventScroll:true});
+}
+function startGuide(id){
+  guidePath=pathById(id);
+  guideSteps=buildGuideSteps(GUIDE_EXAMPLES[id]);
+  if(helpDialog.open)helpDialog.close();
+  dismissGuideInvitation();
+  guide.hidden=false;
+  restoreVisit({screen:'room',path:guidePath.id,lens:'family',theme:$('theme').value});
+  commitVisit('push');
+  showGuideStep(0);
+}
+try{$('guide-invitation').hidden=Boolean(location.search||localStorage.getItem(GUIDE_INVITATION_KEY));}
+catch{$('guide-invitation').hidden=Boolean(location.search);}
+$('archive-help').addEventListener('click',()=>helpDialog.showModal());
+$('guide-start').addEventListener('click',()=>helpDialog.showModal());
+for(const button of helpDialog.querySelectorAll('[data-guide-example]')){
+  button.addEventListener('click',()=>startGuide(button.dataset.guideExample));
+}
+$('guide-dismiss').addEventListener('click',()=>{dismissGuideInvitation();$('archive-help').focus();});
+$('guide-back').addEventListener('click',()=>showGuideStep(guideIndex-1));
+$('guide-next').addEventListener('click',()=>{
+  if(guideIndex===guideSteps.length-1)endGuide();
+  else showGuideStep(guideIndex+1);
+});
+$('guide-exit').addEventListener('click',endGuide);
+window.addEventListener('popstate',()=>{if(!guide.hidden)endGuide();});
