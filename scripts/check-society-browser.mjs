@@ -314,12 +314,12 @@ try {
   assert.ok(artworkHeight>=130,'The Art Novice portrait must be a readable illustration, not a tiny 42px icon');
   await screenshot('illustrated-character-gallery-390');
   assert.equal(await page.locator('#mobile-perspective-choices .approved-mask-tile').count(),4);
-  const marks=page.locator('#mobile-perspective-choices .perspective-choice-group .perspective-identity-mark img');
-  assert.equal(await marks.count(),11,'Every illustrated persona needs its same-family identity mark');
-  for(const image of await marks.all()){
+  assert.equal(await page.locator('#mobile-perspective-choices .perspective-identity-mark').count(),0,'Each perspective choice shows one portrait');
+  const portraits=page.locator('#mobile-perspective-choices .perspective-choice-group [data-lens] img.persona-illustrated');
+  assert.equal(await portraits.count(),11,'Every illustrated persona keeps its portrait');
+  for(const image of await portraits.all()){
     const src=await image.getAttribute('src');
-    const id=await image.getAttribute('data-persona-mark');
-    assert.ok(src.includes('/c_scale,w_128/'));
+    const id=await image.getAttribute('data-persona-id');
     assert.ok(src.endsWith('/'+id+'-raster-master-v1.png'));
   }
 

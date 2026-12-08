@@ -16,7 +16,7 @@ import { visitorGuide } from '../../src/visitor-guide.mjs';
 import { explainEncounter, conversationEpisode, connectionCaption, visitorFollowUp } from '../../src/conversation-orientation.mjs';
 import { CURATORIAL_PATHS, juxtapositionConversation, pathById } from '../../src/curatorial-relationships.mjs';
 import { scriptedScenePlan } from '../../src/scene-performance.mjs';
-import { tagColor, voiceColors } from './conversation-color.mjs';
+import { ARCHIVIST_COLOR, PROPOSED_PAIRING_COLOR, namedCategoryColors, tagColor, voiceColors } from './conversation-color.mjs';
 import { personaCharacterUrl } from '../../src/persona-cloudinary-assets.mjs';
 import { illustratedPersonaUrl, APPROVED_DECO_MASK_STUDIES, approvedMaskStudyUrl } from '../../src/persona-illustrated-gallery.mjs';
 import { parseVisit, serializeVisit } from '../../src/archive-location.mjs';
@@ -24,7 +24,7 @@ import { setEditorialPerspective } from './editorial-headline.mjs';
 import { EMPTY_MANIFEST, VISITOR_EDITIONS, resolvePlayableEditions, validatePublicManifest } from '../../src/audio-release.mjs';
 import { scriptRevision, sha256Hex } from '../../src/audio-revisions.mjs';
 import { createPlaybackController } from '../../src/audio-playback.mjs';
-import { deviceVoiceAvailable, formatClock, paintEditionChoices, performanceTurns } from './listen-room.mjs';
+import { deviceVoiceAvailable, formatClock, paintEditionChoices, performanceTurns, shorterStaffTake, uniqueStaffTakes } from './listen-room.mjs';
 
 const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
 const state={records:inventedRecords(),seed:'FICTION-01',lens:'family',edge:null,identityEdge:null,layerView:null,journey:[],
@@ -472,16 +472,18 @@ function paintListenChoices(){
 }
 function paintRecordingTakes(container){
   container.replaceChildren();
-  const recordings=roomRecordings.filter(choice=>choice.staffUpload);
+  const recordings=uniqueStaffTakes(roomRecordings.filter(choice=>choice.staffUpload)).slice().sort((a,b)=>
+    (Number(a.durationMs)||0)-(Number(b.durationMs)||0)||String(a.takeId).localeCompare(String(b.takeId)));
   container.hidden=!recordings.length;
   if(!recordings.length)return;
+  const active=recordings.find(item=>item.takeId===selectedUpload)||shorterStaffTake(recordings);
   const label=node('label','NotebookLM recording');
   const select=node('select');
   select.setAttribute('aria-label','Choose a NotebookLM recording');
   for(const choice of recordings){
     const option=node('option',choice.title+' · '+formatClock(choice.durationMs));
     option.value=choice.takeId;
-    option.selected=choice.takeId===(selectedUpload||recordings[0].takeId);
+    option.selected=choice.takeId===active?.takeId;
     select.append(option);
   }
   select.addEventListener('change',()=>{
@@ -492,7 +494,7 @@ function paintRecordingTakes(container){
     paintTransport(audioSession.getState());
     void showDiscussion(choice);
   });
-  container.append(label,select,node('p',recordings[0].researchOnly
+  container.append(label,select,node('p',active?.researchOnly
     ?'Private research discussion. Object verification and claim review pending.'
     :'Staff demo discussion. Claim review and discussion transcript pending.'));
 }
@@ -588,8 +590,12 @@ async function syncRoomAudio(episode){
     scriptRevision:revision,basisRevision:basis,turns:turns.map((turn,index)=>({turnId:'t'+String(index+1).padStart(3,'0'),speaker:turn.speaker})),
     transcripts,
   });
-  const uploads=uploadedRecordings.filter(item=>item.sceneId===sceneId);
+  const uploads=uniqueStaffTakes(uploadedRecordings.filter(item=>item.sceneId===sceneId));
   roomRecordings.push(...uploads);
+  if(!selectedUpload){
+    const shortest=shorterStaffTake(uploads);
+    if(shortest)selectedUpload=shortest.takeId;
+  }
   const selected=audioSession.getState().edition;
   const choices=editionChoices();
   const nextRecording=choices.find(choice=>choice.edition===selected);
@@ -1306,7 +1312,7 @@ function questionCard(episode,objects){
   if(current)button.setAttribute('aria-current','true');
   const proposed=episode.relationship.type==='ARTIST_COMPARISON';
   const reason=proposed?'Proposed pairing':(episode.relationship.term||'Shared symbol');
-  const linkColor=proposed?'#e8d5a3':tagColor(episode.relationship.term||'shared');
+  const linkColor=proposed?PROPOSED_PAIRING_COLOR:tagColor(episode.relationship.term||'shared');
   button.dataset.reason=reason;
   button.style.setProperty('--link',linkColor);
   const face=node('span',undefined,'question-card-face');
@@ -1434,7 +1440,7 @@ function renderTownhallGraph(){
         source:source.accession,
         target:target.accession,
         label:proposed?'Proposed pairing':term,
-        color:proposed?'#e8d5a3':tagColor(term)
+        color:proposed?PROPOSED_PAIRING_COLOR:tagColor(term)
       });
     }
   }
@@ -1447,7 +1453,7 @@ function renderTownhallGraph(){
 }
 function townhallCluster(source,target,episode){
   const proposed=episode.relationship.type==='ARTIST_COMPARISON';
-  if(proposed)return {ids:[source.accession,target.accession],label:'Proposed pairing',color:'#e8d5a3',edges:1,proposed:true};
+  if(proposed)return {ids:[source.accession,target.accession],label:'Proposed pairing',color:PROPOSED_PAIRING_COLOR,edges:1,proposed:true};
   const term=episode.relationship.term||'shared';
   const ids=new Set();
   let edges=0;
@@ -1599,7 +1605,7 @@ function renderRoomHeader(source,target,c){
   paintConnection(connection);
   $('room-rationale').textContent='Why these two? ↗';
   const cast=$('room-participants');
-  const linkColor=state.researchPath?'#e8d5a3':tagColor(shownEdge()?.reasons?.[0]?.value||'shared');
+  const linkColor=state.researchPath?PROPOSED_PAIRING_COLOR:tagColor(shownEdge()?.reasons?.[0]?.value||'shared');
   const voices=voiceColors(source.accession,target.accession,linkColor);
   paintSubjectRing(voices[target.accession===state.seed?'objectB':'objectA']);
   cast.replaceChildren(...episode.participants.map((p,i)=>{
@@ -1685,7 +1691,7 @@ function renderRoomHeader(source,target,c){
     node('p','Source review and image permissions are separate from this imagined exchange.','muted'));
 }
 function paintResearchScene(c){
-  paintSceneLabel('Proposed pairing','#e8d5a3','An artist-written comparison. Not a shared catalog tag, and not proof these objects met.',c.dramaticArc,'ARTIST-WRITTEN COMPARISON · NOT A CATALOG MATCH');
+  paintSceneLabel('Proposed pairing',PROPOSED_PAIRING_COLOR,'An artist-written comparison. Not a shared catalog tag, and not proof these objects met.',c.dramaticArc,'ARTIST-WRITTEN COMPARISON · NOT A CATALOG MATCH');
 }
 function renderJuxtaposition(box){
   const path=state.researchPath;
@@ -1701,9 +1707,9 @@ function renderJuxtaposition(box){
     archivist:{name:'Archivist · fictional research voice',src:'',persona:guide,side:'guide'}
   };
   const chat=node('div',undefined,'chat');
-  paintRailLink('#e8d5a3');
-  chat.style.setProperty('--link','#e8d5a3');
-  const voices=voiceColors(source.accession,target.accession,'#e8d5a3');
+  paintRailLink(PROPOSED_PAIRING_COLOR);
+  chat.style.setProperty('--link',PROPOSED_PAIRING_COLOR);
+  const voices=voiceColors(source.accession,target.accession,PROPOSED_PAIRING_COLOR);
   for(const turn of c.turns){
     const face=faces[turn.role]||faces.archivist;
     const bubble=node('article',undefined,'bubble turn side-'+face.side);bubble.dataset.role=turn.role;
@@ -2014,8 +2020,8 @@ function renderResearch(){
   message('atlas-title',held.title+' · '+held.accession);
   const portrait=$('object-focus-portrait');
   if(portrait)portrait.src=photo(held)||objectBadge(held);
-  const graph=focusedPairGraph(withSpeakerColors(researchNodes(),path.source.accession,path.target.accession,'#e8d5a3'),[{
-    source:path.source.accession,target:path.target.accession,label:'Proposed pairing',color:'#e8d5a3'
+  const graph=focusedPairGraph(withSpeakerColors(researchNodes(),path.source.accession,path.target.accession,PROPOSED_PAIRING_COLOR),[{
+    source:path.source.accession,target:path.target.accession,label:'Proposed pairing',color:PROPOSED_PAIRING_COLOR
   }],path.source.accession,path.target.accession);
   $('stage').dataset.theme='';
   $('layer-notice').hidden=true;
@@ -2423,22 +2429,6 @@ function perspectiveSections(buildChoice){
 
 /** Approved masks remain visible as a separate artwork family without assigning
  *  the three unnamed studies to historical or institutional speakers. */
-/** Compact identity marks share the flat circular artwork used by the gallery. */
-function personaIdentityMark(id){
-  const mark=node('span',undefined,'perspective-identity-mark');
-  mark.setAttribute('aria-hidden','true');
-  const image=node('img');
-  image.alt='';
-  image.dataset.personaMark=id;
-  image.src=illustratedPersonaUrl(id,{tone:'white',variant:'compact'});
-  image.onerror=()=>{
-    image.onerror=null;
-    const card=CARD_BY_ID.get(id);
-    if(card)image.src=portraitFallbackUrl(card,{tone:'white',variant:'compact'});
-  };
-  mark.append(image);
-  return mark;
-}
 function approvedMasksSection(){
   const section=node('section',undefined,'approved-mask-studies');
   section.append(
@@ -2466,7 +2456,7 @@ $('reading-popover').replaceChildren(...perspectiveSections(lens=>{
   const label=lens.id==='museum'?lens.label+' · fictional':lens.label;
   const copy=node('span',undefined,'perspective-card-copy');
   copy.append(node('span',card.subheading,'perspective-role'),node('strong',label),node('small',lens.question));
-  button.append(img,personaIdentityMark(lens.id),copy);
+  button.append(img,copy);
   button.addEventListener('click',()=>{$('lens').value=lens.id;$('lens').dispatchEvent(new Event('change'));closeSheet();});
   return button;
 }),approvedMasksSection());
@@ -2499,7 +2489,7 @@ $('mobile-perspective-choices')?.replaceChildren(...perspectiveSections(lens=>{
     node('strong',lens.id==='museum'?lens.label+' · fictional':lens.label),
     node('small',lens.id==='museum'?'Artist-authored viewpoint; not museum staff.':lens.question));
   const check=node('span','✓','mobile-perspective-selected');check.setAttribute('aria-hidden','true');
-  button.append(portrait,personaIdentityMark(lens.id),copy,check);
+  button.append(portrait,copy,check);
   button.addEventListener('click',()=>{
     closeMobilePerspectives();
     $('lens').value=lens.id;
@@ -3100,6 +3090,135 @@ if(location.search)commitVisit('replace');
 // The default Townhall field is available immediately on arrival.
 if(arrival.subject&&!subjectInSociety(arrival.subject)&&!arrival.path)message('import-status','Requested accession is not in the loaded set. No identity was assumed.');
 
+function keySwatch(color,title,detail){
+  const row=node('div',undefined,'color-swatch');
+  const mark=node('i');
+  mark.style.background=color;
+  mark.setAttribute('aria-hidden','true');
+  const copy=node('span');
+  copy.append(node('strong',title),document.createTextNode(' '+detail));
+  row.append(mark,copy);
+  return row;
+}
+function keyLine(color,kind,title,detail){
+  const row=node('div',undefined,'color-line '+kind);
+  row.style.setProperty('--sample',color);
+  const bar=node('b');
+  bar.setAttribute('aria-hidden','true');
+  const copy=node('span');
+  copy.append(node('strong',title),document.createTextNode(' '+detail));
+  row.append(bar,copy);
+  return row;
+}
+function paintColorKey(){
+  const body=$('color-key-body');
+  if(!body)return;
+  const episode=state.episode;
+  const proposed=episode?.relationship?.type==='ARTIST_COMPARISON'||Boolean(state.researchPath);
+  const term=episode?.relationship?.term||shownEdge()?.reasons?.[0]?.value||'shared';
+  const link=proposed?PROPOSED_PAIRING_COLOR:tagColor(term);
+  const people=episode?.participants||[];
+  const voices=people.length>=2?voiceColors(people[0].accession,people[1].accession,link):null;
+  const listener=CARD_BY_ID.get(state.lens)||CARD_BY_ID.get('family');
+  body.replaceChildren(node('p','Speaker colors change with the room. The listener color follows the perspective you choose. Category colors stay with the map and filters.','color-key-note'));
+  if(voices){
+    body.append(keySwatch(voices.objectA,people[0].shortName||people[0].accession,'Object speaker in this room.'));
+    body.append(keySwatch(voices.objectB,people[1].shortName||people[1].accession,'The other object speaker in this room.'));
+  }else body.append(node('p','Open a room to see the two object-speaker colors.'));
+  body.append(keySwatch(listener?.color||ARCHIVIST_COLOR,(listener?.label||'Listener')+' · Listening','Selected listener. Not an object speaker.'));
+  body.append(keySwatch(ARCHIVIST_COLOR,'Archivist','Fictional guide. A stone color, not an object and not a category.'));
+  body.append(keyLine(link,proposed?'proposed':'solid',proposed?'Proposed pairing':'Shared catalog tag',proposed?'Artist-written comparison. This tether is not evidence the objects met.':'A tether colored by a shared catalog category. A shared tag is not proof the objects met.'));
+  body.append(node('h3','Categories'));
+  for(const category of namedCategoryColors())body.append(keySwatch(category.color,category.label,'Used by the map and the category filters.'));
+  body.append(node('h3','Marks'));
+  body.append(keySwatch('#f4f4f4','Object dot','An object that is not one of the two speakers.'));
+  body.append(keySwatch('#ebac78','Selected outline','The object or pair currently in view.'));
+}
+let imageFilter='all';
+function imageRows(){
+  const seen=new Set();
+  const rows=[];
+  const records=[...(state.matrixRecords||[])];
+  for(const path of CURATORIAL_PATHS) records.push(path.source, path.target);
+  for(const record of records){
+    if(!record?.accession||record.source==='invented')continue;
+    const visual=objectVisual(record);
+    const status=visual.label==='Collection image'?'collection':visual.label==='Artist diagram'?'diagram':'none';
+    const key=status==='collection'?(localImageUrl(record.accession)||record.accession):record.accession;
+    if(seen.has(key))continue;
+    seen.add(key);
+    rows.push({record,visual,status});
+  }
+  return rows;
+}
+function paintRecordImages(){
+  const list=$('record-image-list');
+  if(!list)return;
+  const query=($('record-image-search')?.value||'').trim().toLowerCase();
+  const all=imageRows();
+  const shown=all.filter(row=>{
+    if(imageFilter!=='all'&&row.status!==imageFilter)return false;
+    if(!query)return true;
+    return String(row.record.title||'').toLowerCase().includes(query)||String(row.record.accession).toLowerCase().includes(query);
+  });
+  const labels={collection:'Collection image',diagram:'Artist diagram',none:'No collection image'};
+  list.replaceChildren();
+  if($('record-image-count'))$('record-image-count').textContent=shown.length+' of '+all.length+' records';
+  for(const row of shown){
+    const button=node('button',undefined,'record-image-row');
+    button.type='button';
+    if(row.status==='none')button.append(node('span','No collection image','record-image-fallback'));
+    else{
+      const img=node('img');
+      img.alt='';
+      img.src=row.visual.src;
+      img.addEventListener('error',()=>{
+        img.replaceWith(node('span',row.status==='diagram'?'Diagram did not load':'Image did not load','record-image-fallback'));
+      });
+      button.append(img);
+    }
+    const copy=node('span');
+    copy.append(node('strong',row.record.title||row.record.accession),node('span',row.record.accession+' · '+labels[row.status]));
+    button.append(copy);
+    button.addEventListener('click',()=>{
+      $('record-images-dialog')?.close();
+      openEpisodeRecord(row.record.accession);
+    });
+    list.append(button);
+  }
+}
+function applyRailWidth(px){
+  const width=Math.min(640,Math.max(280,Math.round(Number(px)||420)));
+  document.querySelector('.workspace')?.style.setProperty('--rail-width',width+'px');
+  const handle=$('rail-resize');
+  if(handle){
+    handle.setAttribute('aria-valuenow',String(width));
+    handle.setAttribute('aria-valuetext',width+' pixels');
+  }
+  return width;
+}
+function initRailResize(){
+  const handle=$('rail-resize');
+  if(!handle)return;
+  let saved=420;
+  try{saved=Number(sessionStorage.getItem('archive-society-rail-width'))||420;}catch{}
+  applyRailWidth(saved);
+  const remember=()=>{try{sessionStorage.setItem('archive-society-rail-width',handle.getAttribute('aria-valuenow'));}catch{}};
+  handle.addEventListener('pointerdown',event=>{
+    if(!window.matchMedia('(min-width:801px)').matches)return;
+    handle.setPointerCapture(event.pointerId);
+    const move=ev=>applyRailWidth(window.innerWidth-ev.clientX);
+    const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);remember();};
+    handle.addEventListener('pointermove',move);
+    handle.addEventListener('pointerup',end);
+  });
+  handle.addEventListener('keydown',event=>{
+    const now=Number(handle.getAttribute('aria-valuenow'))||420;
+    if(event.key==='ArrowLeft'){applyRailWidth(now+24);event.preventDefault();remember();}
+    if(event.key==='ArrowRight'){applyRailWidth(now-24);event.preventDefault();remember();}
+  });
+}
+initRailResize();
 const GUIDE_EXAMPLES={
   'radio-and-television':{
     first:['radio','XX1990.1484'],
@@ -3241,7 +3360,57 @@ function startGuide(id){
 }
 try{$('guide-invitation').hidden=Boolean(location.search||localStorage.getItem(GUIDE_INVITATION_KEY));}
 catch{$('guide-invitation').hidden=Boolean(location.search);}
+let suppressHelpReturn=false;
+function openColorKey(opener){
+  paintColorKey();
+  if(helpDialog.open){suppressHelpReturn=true;helpDialog.close();}
+  $('color-key-dialog')?.showModal();
+  $('color-key-dialog').dataset.opener=opener?.id||'color-key';
+}
+function openRecordImages(opener){
+  paintRecordImages();
+  if(helpDialog.open){suppressHelpReturn=true;helpDialog.close();}
+  $('record-images-dialog')?.showModal();
+  $('record-images-dialog').dataset.opener=opener?.id||'record-images';
+}
+function runHelpAction(action){
+  suppressHelpReturn=true;
+  helpDialog.close();
+  if(action==='read'){setPanel('conversation');setMobileView('space');$('room-question')?.focus({preventScroll:true});}
+  else if(action==='listener'){$('header-perspective')?.click();}
+  else if(action==='colors')openColorKey($('archive-help'));
+  else if(action==='evidence'){$('conversation-head')?.click();}
+  else if(action==='record'){
+    const accession=state.recordAccession||state.episode?.participants?.[0]?.accession||state.seed;
+    if(accession)openEpisodeRecord(accession,'replace');
+  }
+  else if(action==='images')openRecordImages($('archive-help'));
+  else if(action==='listen')openListenSheet();
+}
 $('archive-help').addEventListener('click',()=>helpDialog.showModal());
+$('color-key')?.addEventListener('click',()=>openColorKey($('color-key')));
+$('record-images')?.addEventListener('click',()=>openRecordImages($('record-images')));
+$('record-image-search')?.addEventListener('input',paintRecordImages);
+for(const button of document.querySelectorAll('[data-image-filter]')){
+  button.addEventListener('click',()=>{
+    imageFilter=button.dataset.imageFilter;
+    for(const peer of document.querySelectorAll('[data-image-filter]'))peer.setAttribute('aria-pressed',String(peer===button));
+    paintRecordImages();
+  });
+}
+for(const button of helpDialog.querySelectorAll('[data-help-action]')){
+  button.addEventListener('click',()=>runHelpAction(button.dataset.helpAction));
+}
+helpDialog.addEventListener('close',()=>{
+  if(suppressHelpReturn){suppressHelpReturn=false;return;}
+  $('archive-help')?.focus({preventScroll:true});
+});
+for(const id of ['color-key-dialog','record-images-dialog']){
+  $(id)?.addEventListener('close',()=>{
+    const opener=$(id).dataset.opener;
+    $(opener)?.focus({preventScroll:true});
+  });
+}
 $('guide-start').addEventListener('click',()=>helpDialog.showModal());
 for(const button of helpDialog.querySelectorAll('[data-guide-example]')){
   button.addEventListener('click',()=>startGuide(button.dataset.guideExample));

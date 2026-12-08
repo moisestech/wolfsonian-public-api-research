@@ -233,7 +233,7 @@ test('a conversation takes the shared-category color and each speaker keeps a di
  assert.match(js,/const linkColor=tagColor\(edge\.reasons\[0\]\.value\)/);
  assert.match(js,/chat\.style\.setProperty\('--link',linkColor\)/);
  assert.match(js,/paintRailLink\(linkColor\)/);
- assert.match(js,/chat\.style\.setProperty\('--link','#e8d5a3'\)/);
+ assert.match(js,/chat\.style\.setProperty\('--link',PROPOSED_PAIRING_COLOR\)/);
  assert.match(js,/bubble\.style\.setProperty\('--speaker',voices\[turn\.role\]\|\|voices\.archivist\)/);
  assert.match(js,/card\.style\.setProperty\('--speaker',voices\[p\.role\]\|\|voices\.archivist\)/);
  assert.match(js,/voice:voices\.objectA/);

@@ -61,12 +61,9 @@ test('legacy vectors remain available while visible identity marks use the flat 
     }
   }
   const js=await readFile(new URL('../demo/archive-society/society.mjs',import.meta.url),'utf8');
-  const css=await readFile(new URL('../demo/archive-society/society.css',import.meta.url),'utf8');
-  assert.match(js,/function personaIdentityMark\(id\)/);
-  assert.match(js,/illustratedPersonaUrl\(id,\{tone:'white',variant:'compact'\}\)/);
-  assert.match(js,/button\.append\(img,personaIdentityMark\(lens\.id\),copy\)/);
-  assert.match(js,/button\.append\(portrait,personaIdentityMark\(lens\.id\),copy,check\)/);
-  assert.match(css,/\.perspective-identity-mark img/);
+  assert.match(js,/button\.append\(img,copy\)/);
+  assert.match(js,/button\.append\(portrait,copy,check\)/);
+  assert.doesNotMatch(js,/personaIdentityMark/);
 });
 
 // Prevent the delivery map, archived manifest and approved vector sources drifting apart.

@@ -19,6 +19,13 @@ const RESERVED_HUES = Object.values(CATEGORY_HUE);
 // The fictional research voice. A stone, not an object and not a category.
 export const ARCHIVIST_COLOR = '#d7c4a3';
 
+// Artist-written comparisons use this gold. A shared catalog tag uses tagColor instead.
+export const PROPOSED_PAIRING_COLOR = '#e8d5a3';
+
+export function namedCategoryColors() {
+  return Object.keys(CATEGORY_HUE).map(label => ({ label, color: tagColor(label) }));
+}
+
 function hashHue(label) {
   let hash = 2166136261;
   for (const char of String(label)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
