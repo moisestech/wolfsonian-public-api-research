@@ -1,3 +1,22 @@
+export function uniqueStaffTakes(recordings = []) {
+  const seen = new Set();
+  const takes = [];
+  for (const item of recordings) {
+    const key = item?.takeId || item?.mediaUrl;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    takes.push(item);
+  }
+  return takes;
+}
+
+export function shorterStaffTake(recordings = []) {
+  return uniqueStaffTakes(recordings).slice().sort((a, b) =>
+    (Number(a.durationMs) || 0) - (Number(b.durationMs) || 0)
+    || String(a.takeId).localeCompare(String(b.takeId))
+  )[0] || null;
+}
+
 export function formatClock(ms) {
   const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
   return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
