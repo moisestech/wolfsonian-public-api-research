@@ -257,7 +257,7 @@ try {
   assert.equal(await page.locator('#room-cast-toggle').getAttribute('aria-expanded'),'true');
   await screenshot('room-1280');
 
-  // Object-first mobile: expansive photographs on arrival, compact when reading.
+  // On mobile, the room header must clear the transcript without covering it.
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:844});
     await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new Event('scroll'));});
@@ -279,16 +279,25 @@ try {
     assert.ok(opening.singleRow&&opening.navFits,'Visible header controls stay in one row at '+width+'px');
     assert.ok(!opening.overflow&&opening.dockVisible,'Mobile viewport has no overflow at '+width+'px');
     await screenshot('room-'+width);
-    await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=300;el.dispatchEvent(new Event('scroll'));});
-    const reading=await page.evaluate(()=>({
-      height:document.querySelector('#room-participants .object-portrait-media').getBoundingClientRect().height,
-      compact:document.querySelector('#room-header').classList.contains('is-compact'),
-      reachable:document.querySelector('#conversation-content .turn')?.textContent?.length>0,
-      scrollTop:document.querySelector('.rail-scroll').scrollTop
-    }));
-    assert.ok(reading.scrollTop>=150,'Dialogue scroll must advance: '+JSON.stringify(reading));
-    assert.ok(reading.height<opening.photoHeight-55,'Object images shrink on reading scroll: '+JSON.stringify(reading));
-    assert.ok(reading.compact&&reading.reachable,'Compact masthead leaves conversation accessible');
+    const controls=await page.locator('#conversation-head,#room-cast-toggle,#scene-replay,.browse-nav button').evaluateAll(
+      elements=>elements.every(el=>el.getBoundingClientRect().height>=44)
+    );
+    assert.ok(controls,'Room controls have 44px touch targets at '+width+'px');
+    assert.equal(await page.locator('#scene-replay').evaluate(el=>getComputedStyle(el).transform),'none');
+    const lastTurn=page.locator('#conversation-content .turn').last();
+    await lastTurn.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const reading=await lastTurn.evaluate(el=>{
+      const scroll=el.closest('.rail-scroll').getBoundingClientRect();
+      const dock=document.querySelector('#space-bar').getBoundingClientRect();
+      const heading=document.querySelector('#room-header').getBoundingClientRect();
+      const text=el.querySelector('.say').getBoundingClientRect();
+      const target=document.elementFromPoint((text.left+text.right)/2,(text.top+text.bottom)/2);
+      return {headingCleared:heading.bottom<=scroll.top+1,
+        textFits:text.top>=scroll.top-1&&text.bottom<=dock.top+1,
+        exposed:el.contains(target)};
+    });
+    assert.ok(reading.headingCleared&&reading.textFits&&reading.exposed,
+      'Last turn is visible and unobstructed at '+width+'px: '+JSON.stringify(reading));
   }
   await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new Event('scroll'));});
   // The perspective is visible in the mobile room and does not rewrite authored dialogue.

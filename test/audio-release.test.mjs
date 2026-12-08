@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
@@ -233,7 +233,7 @@ test('a research recording never lights an object and a scene change resets the 
   assert.equal(controller.getState().phase, 'idle');
 });
 
-test('protected audio rejects anonymous requests and serves a pinned range', async () => {
+test('protected audio rejects anonymous requests and unreviewed files even when present', async () => {
   const root = await mkdtemp(join(tmpdir(), 'archive-audio-'));
   const revision = 'e'.repeat(64);
   const directory = join(root, 'program-and-booklet', 'elevenlabs', 'en', revision);
@@ -249,13 +249,59 @@ test('protected audio rejects anonymous requests and serves a pinned range', asy
     assert.equal(anonymous.status, 401);
     const wrong = await fetch('http://127.0.0.1:' + port + path.replace(revision, 'f'.repeat(64)), { headers: { Authorization: 'Bearer ' + TOKEN } });
     assert.equal(wrong.status, 404);
-    const ranged = await fetch('http://127.0.0.1:' + port + path, { headers: { Authorization: 'Bearer ' + TOKEN, Range: 'bytes=1-3' } });
-    assert.equal(ranged.status, 206);
-    assert.equal(ranged.headers.get('content-type'), 'audio/mpeg');
-    assert.match(ranged.headers.get('cache-control'), /private/);
-    assert.equal(ranged.headers.get('content-range'), 'bytes 1-3/8');
-    assert.equal(Buffer.from(await ranged.arrayBuffer()).length, 3);
+    const unreviewed = await fetch('http://127.0.0.1:' + port + path, { headers: { Authorization: 'Bearer ' + TOKEN, Range: 'bytes=1-3' } });
+    assert.equal(unreviewed.status, 404);
   } finally {
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('protected room manifest returns only a reviewed take with its verified private transcript', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'archive-audio-manifest-'));
+  const transcript = 'Host A: Fixture for protected playback.\n';
+  const relative = `${SCENE}/notebooklm/en/${BASIS}/take-1.txt`;
+  const recording = discussion();
+  const bytes = Buffer.from([0xff, 0xfb, 0x90, 0x00]);
+  recording.media.sha256 = createHash('sha256').update(bytes).digest('hex');
+  recording.discussionTranscript = { path: relative, sha256: createHash('sha256').update(transcript).digest('hex') };
+  const manifest = { schemaVersion: 1, basisRevisions: { [SCENE]: BASIS }, recordings: [recording] };
+  const config = join(root, 'manifest.json');
+  const server = http.createServer((req, res) => handleProtectedAudio(req, res, { env: { ARCHIVE_DEMO_ACCESS_TOKEN: TOKEN }, root }));
+  try {
+    await mkdir(join(root, SCENE, 'notebooklm', 'en', BASIS), { recursive: true });
+    await writeFile(join(root, relative), transcript);
+    const mediaFile = join(root, relative.replace(/\.txt$/, '.mp3'));
+    await writeFile(mediaFile, bytes);
+    await writeFile(config, JSON.stringify(manifest));
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = 'http://127.0.0.1:' + server.address().port + '/api/archive-society/audio/';
+    const endpoint = base + 'manifest/' + SCENE;
+    const headers = { Authorization: 'Bearer ' + TOKEN };
+    assert.equal((await fetch(endpoint)).status, 401);
+    assert.equal((await fetch(base + relative, { headers })).status, 404);
+    const response = await fetch(endpoint, { headers });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    const preview = await response.json();
+    assert.deepEqual(preview.manifest.recordings, [recording]);
+    assert.deepEqual(preview.transcripts, { [relative]: transcript });
+    assert.equal(validatePublicManifest(preview.manifest).ok, false);
+    const mediaUrl = new URL(recording.media.url, base);
+    const media = await fetch(mediaUrl, { headers: { ...headers, Range: 'bytes=0-1' } });
+    assert.equal(media.status, 206);
+    assert.deepEqual(Buffer.from(await media.arrayBuffer()), bytes.subarray(0, 2));
+    await writeFile(mediaFile, 'Changed after review');
+    assert.equal((await fetch(mediaUrl, { headers })).status, 404);
+    await writeFile(mediaFile, bytes);
+    await writeFile(join(root, relative), 'Changed after review');
+    assert.equal((await fetch(endpoint, { headers })).status, 404);
+    await writeFile(join(root, relative), transcript);
+    recording.review = 'withdrawn';
+    await writeFile(config, JSON.stringify(manifest));
+    assert.equal((await fetch(endpoint, { headers })).status, 404);
+    assert.equal((await fetch(mediaUrl, { headers })).status, 404);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
   }
 });

@@ -58,6 +58,34 @@ For a NotebookLM release, `basisRevision` identifies the exact approved source b
 
 ## Delivery and verification
 
+### Protected NotebookLM preview
+
+Run `npm run demo:society` with the existing `ARCHIVE_DEMO_ACCESS_TOKEN` and
+`ARCHIVE_PROTECTED_AUDIO_ROOT` pointing to a private directory outside the
+checkout. The demo listens on loopback. A phone rehearsal needs a protected
+HTTPS host for this Node server and its private media directory.
+
+In the private root, retain the cleared MP3 and its UTF-8 host transcript as
+`<sceneId>/notebooklm/en/<basisRevision>/take-1.mp3` and
+`<sceneId>/notebooklm/en/<basisRevision>/take-1.txt`. Create `manifest.json`
+at the private root with `schemaVersion: 1`, `basisRevisions` mapping the scene
+ID to its currently approved source-brief digest, and `recordings` with one
+active English NotebookLM record per scene. The record uses the release schema
+fields with these preview-specific values:
+
+- `review` is `release-approved` after review for the private preview audience.
+- `media.url` is `/api/archive-society/audio/<sceneId>/notebooklm/en/<basisRevision>/take-1.mp3`.
+- `discussionTranscript.path` is the private relative TXT path above.
+- Supply the MP3 and TXT byte hashes, measured MP3 duration, and reviewed public source URLs.
+
+Enter the demo token in the existing studio settings and open the room's Listen
+control. A protected manifest exposes only the room's eligible take and matching
+transcript. The MP3 route checks approval and the delivered bytes before serving
+the take. Remove the record from the private manifest to withdraw it from
+future requests. Public Cloudinary releases use the separate public manifest.
+
+### Release increments
+
 | Increment | Deliverable | Acceptance before the next increment |
 | --- | --- | --- |
 | 0 · Specification and inventory | This proposal, [release schema](release.schema.json), [offline planner](../../../scripts/plan-conversation-audio.mjs), [identity tests](../../../test/conversation-audio-plan.test.mjs) and [release contract tests](../../../test/test_conversation_audio_release.py). | Type a canonical scene ID and inspect its hosts, exact transcript revision, source gaps and estimated character count. Run the checks below. |
