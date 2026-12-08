@@ -102,11 +102,13 @@ export async function handleProtectedAudio(req, res, { env = process.env, root =
       return;
     }
     const [, sceneId, edition, language, basisRevision, takeId] = mediaMatch;
-    const preview = edition === 'notebooklm' ? await readScenePreview(base, sceneId, read) : null;
+    // A file under the private root is not itself a release decision.
+    if (edition !== 'notebooklm') throw new Error('unsupported preview edition');
+    const preview = await readScenePreview(base, sceneId, read);
     const reviewedMedia = preview?.manifest.recordings[0].media;
-    if (edition === 'notebooklm' && reviewedMedia?.url !== url.pathname) throw new Error('unavailable preview');
+    if (reviewedMedia?.url !== url.pathname) throw new Error('unavailable preview');
     const bytes = await read(base, [sceneId, edition, language, basisRevision, takeId + '.mp3'].join('/'));
-    if (reviewedMedia && createHash('sha256').update(bytes).digest('hex') !== reviewedMedia.sha256) {
+    if (createHash('sha256').update(bytes).digest('hex') !== reviewedMedia.sha256) {
       throw new Error('recording checksum mismatch');
     }
     const headers = {
