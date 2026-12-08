@@ -4,6 +4,10 @@ export const LOOKUP='https://lakehouse.wolfsonian.org/api/v1/aa_good_lookup';
 const counters=new Map();
 class ServiceError extends Error { constructor(status,code,message){super(message);Object.assign(this,{status,code});} }
 const fail=(status,code,message)=>{throw new ServiceError(status,code,message);};
+export function demoAccessDecision(req, env) {
+  try { authorized(req, env); return null; }
+  catch (error) { return { status: error.status || 401, code: error.code || 'UNAUTHORIZED', message: error instanceof ServiceError ? error.message : 'Service unavailable.' }; }
+}
 function authorized(req,env) {
   const token=env.ARCHIVE_DEMO_ACCESS_TOKEN||'';
   if(token.length<24)fail(503,'SERVER_NOT_CONFIGURED','Set a private server access token of at least 24 characters.');

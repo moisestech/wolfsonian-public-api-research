@@ -12,15 +12,20 @@ const scriptedIds=[
   'opening-skilled-work-engine',
   'machines-vote-engine'
 ];
-test('mobile has one accessible Play/Stop toggle, not simultaneous controls',async()=>{
+test('mobile Listen opens a chooser and does not start playback',async()=>{
  const html=await readFile(new URL(repoUrl+'index.html',import.meta.url),'utf8');
  const js=await readFile(new URL(repoUrl+'society.mjs',import.meta.url),'utf8');
- assert.match(html,/<button type="button" id="space-play" class="space-tab space-listen" aria-label="Play conversation" aria-pressed="false"/);
+ const editions=await readFile(new URL('../src/audio-release.mjs',import.meta.url),'utf8');
+ assert.match(html,/<button type="button" id="space-play" class="space-tab space-listen" aria-label="Listen"/);
+ assert.match(html,/id="listen-sheet"/);
+ assert.match(html,/Choosing a way to listen does not start playback/);
  assert.doesNotMatch(html,/id="space-stop"/);
  assert.doesNotMatch(js,/\$\('space-stop'\)/);
- assert.match(js,/space\.setAttribute\('aria-pressed',String\(playing\)\)/);
- assert.match(js,/label\.textContent=playing\?'Stop':'Listen'/);
- assert.match(js,/\$\('space-play'\)\?\.addEventListener\('click',\(\)=>\$\('play'\)\.click\(\)\)/);
+ assert.doesNotMatch(js,/\$\('space-play'\)\?\.addEventListener\('click',\(\)=>\$\('play'\)\.click\(\)\)/);
+ assert.match(js,/\$\('space-play'\)\?\.addEventListener\('click',\(\)=>openListenSheet\(\)\)/);
+ assert.match(editions,/Read aloud · device/);
+ assert.match(editions,/Hear the scene · AI performance of an imagined exchange/);
+ assert.match(editions,/Research discussion · two AI hosts/);
 });
 test('all app overlay dismissal buttons display × and retain descriptive accessibility labels',async()=>{
  const html=await readFile(new URL(repoUrl+'index.html',import.meta.url),'utf8');
@@ -83,7 +88,7 @@ test('each room gives its two objects a large visual stage and separate ways to 
  assert.match(js,/function openObjectQuestions\(accession\)/);
  assert.match(js,/const currentIds=new Set\(relatedAnchor/);
  assert.match(js,/other\.addEventListener\('click',\(\)=>openObjectQuestions\(p\.accession\)\)/);
- assert.match(js,/box\.append\(chat,listenerQuestion\(c\.id\)\)/);
+ assert.match(js,/box\.append\(scenePromise\(\),chat,listenerQuestion\(c\.id\)\)/);
  assert.match(css,/\.room-participant \.object-inspect/);
  assert.match(css,/\.object-portrait-media/);
  assert.match(css,/@media\(max-width:360px\)/);
@@ -96,7 +101,9 @@ test('object speaker cards show only the object title and record arrow',async()=
  assert.match(js,/metadata\.append\(objectTitle\(p\.shortName,'strong'\),arrow\)/);
  assert.match(js,/node\('span','↗','object-open-arrow'\)/);
  assert.match(js,/arrow\.setAttribute\('aria-hidden','true'\)/);
- assert.match(js,/inspect\.setAttribute\('aria-label','Inspect collection record: '/);
+ assert.match(js,/inspect\.setAttribute\('aria-label','Object speaker · Inspect collection record: '/);
+ assert.match(js,/node\('span','Object','object-role'\)/);
+ assert.match(js,/Prepared exchange/);
  assert.doesNotMatch(js,/metadata\.append\(node\('small',\(i\?'02'/);
  assert.doesNotMatch(js,/p\.accession\+' · Inspect record/);
  assert.doesNotMatch(css,/\.speaker-status/);
@@ -114,23 +121,29 @@ test('mobile perspective controls share one canonical lens and preserve desktop 
  assert.match(js,/mobilePerspectiveSheet\.showModal\(\)/);
  assert.match(js,/\$\('lens'\)\.dispatchEvent\(new Event\('change'\)\)/);
  assert.match(js,/toggle\.setAttribute\('aria-label','Choose perspective, currently '/);
+ assert.match(js,/function scenePromise\(\)/);
+ assert.match(js,/The question above is the one this exchange was written to take up/);
+ assert.match(js,/spokenRole\(turn\.role\)\+' · '\+speaker\+' speaking'/);
+ assert.match(html,/id="room-roles"/);
+ assert.match(html,/id="room-listening"/);
+ assert.match(css,/#room-listening\[hidden\]/);
  assert.match(css,/#room-perspective-toggle/);
  assert.match(css,/#feed-perspective-toggle/);
 });
-test('speaking waveform is keyed to every scripted voice and cancels cleanly',async()=>{
+test('visitor playback does not animate an unverified waveform',async()=>{
  const html=await readFile(new URL(repoUrl+'index.html',import.meta.url),'utf8');
  const js=await readFile(new URL(repoUrl+'society.mjs',import.meta.url),'utf8');
  const css=await readFile(new URL(repoUrl+'society.css',import.meta.url),'utf8');
  assert.match(html,/id="voice-controls" class="audio-bar" data-speaker=""/);
  assert.match(html,/id="audio-speaker"/);
  assert.match(js,/function updateSpeakingAudio\(turn,index,count\)/);
- assert.match(js,/updateSpeakingAudio\(turn,i,conversation\.turns\.length\)/);
- for(const role of ['objectA','objectB','archivist']){
-   assert.match(css,new RegExp('data-speaker="'+role+'"'));
- }
+ assert.match(js,/updateSpeakingAudio\(turn,0,conversation\.turns\.length\)/);
+ assert.doesNotMatch(js,/for\(const \[i,turn\] of conversation\.turns\.entries\(\)\)/);
+ assert.match(css,/\.audio-bar \.bars\{display:none\}/);
+ assert.match(css,/body\.show-space \.evidence-rail \.audio-bar/);
  assert.match(css,/prefers-reduced-motion:reduce/);
- assert.match(css,/body\.show-space \.evidence-rail \.audio-bar\.playing/);
  assert.match(js,/audioBar\.dataset\.speaker=''/);
+ assert.match(js,/audioSession\.stop\(\)/);
 });
 
 
@@ -168,7 +181,8 @@ test('silent scene preview uses a separate role state from actual audio playback
  assert.match(app,/import \{ scriptedScenePlan \}/);
  assert.match(app,/function replayScriptedScene\(\)/);
  assert.match(app,/function cancelScriptedPreview\(\)/);
- assert.match(app,/const replay=node\('button','↻','object-cast-link'\)/);
+ assert.match(app,/const replay=node\('button',undefined,'object-cast-link'\)/);
+ assert.match(app,/replay.append\(replayGlyph\)/);
  assert.match(app,/replay\.setAttribute\('aria-label','Replay scripted exchange without audio'\)/);
  assert.match(app,/replay\.disabled=episode\.mode!=='CURATED_SCRIPT'/);
  assert.match(app,/replay\.addEventListener\('click',/);

@@ -226,7 +226,7 @@ try {
   assert.ok(cardCopy.every(text=>!(/Collection image|Artist diagram|Record only|Inspect record|^0[12]\s*·/i.test(text))),
     'Card titles should not be crowded by format, serial numbers or record instructions');
   const labels=await page.locator('#room-participants .object-inspect').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
-  assert.ok(labels.every(label=>label.startsWith('Inspect collection record: ') && /\d/.test(label)),
+  assert.ok(labels.every(label=>label.startsWith('Object speaker · Inspect collection record: ') && /\d/.test(label)),
     'Accession detail must remain in the accessible action');
   assert.equal(await page.locator('.turn').count(),5);
   const listenerSection=page.getByRole('region',{name:'Listener’s question'});
@@ -257,7 +257,7 @@ try {
   assert.equal(await page.locator('#room-cast-toggle').getAttribute('aria-expanded'),'true');
   await screenshot('room-1280');
 
-  // Object-first mobile: expansive photographs on arrival, compact when reading.
+  // On mobile, the room header must clear the transcript without covering it.
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:844});
     await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new Event('scroll'));});
@@ -279,16 +279,25 @@ try {
     assert.ok(opening.singleRow&&opening.navFits,'Visible header controls stay in one row at '+width+'px');
     assert.ok(!opening.overflow&&opening.dockVisible,'Mobile viewport has no overflow at '+width+'px');
     await screenshot('room-'+width);
-    await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=300;el.dispatchEvent(new Event('scroll'));});
-    const reading=await page.evaluate(()=>({
-      height:document.querySelector('#room-participants .object-portrait-media').getBoundingClientRect().height,
-      compact:document.querySelector('#room-header').classList.contains('is-compact'),
-      reachable:document.querySelector('#conversation-content .turn')?.textContent?.length>0,
-      scrollTop:document.querySelector('.rail-scroll').scrollTop
-    }));
-    assert.ok(reading.scrollTop>=150,'Dialogue scroll must advance: '+JSON.stringify(reading));
-    assert.ok(reading.height<opening.photoHeight-55,'Object images shrink on reading scroll: '+JSON.stringify(reading));
-    assert.ok(reading.compact&&reading.reachable,'Compact masthead leaves conversation accessible');
+    const controls=await page.locator('#conversation-head,#room-cast-toggle,#scene-replay,.browse-nav button').evaluateAll(
+      elements=>elements.every(el=>el.getBoundingClientRect().height>=44)
+    );
+    assert.ok(controls,'Room controls have 44px touch targets at '+width+'px');
+    assert.equal(await page.locator('#scene-replay').evaluate(el=>getComputedStyle(el).transform),'none');
+    const lastTurn=page.locator('#conversation-content .turn').last();
+    await lastTurn.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const reading=await lastTurn.evaluate(el=>{
+      const scroll=el.closest('.rail-scroll').getBoundingClientRect();
+      const dock=document.querySelector('#space-bar').getBoundingClientRect();
+      const heading=document.querySelector('#room-header').getBoundingClientRect();
+      const text=el.querySelector('.say').getBoundingClientRect();
+      const target=document.elementFromPoint((text.left+text.right)/2,(text.top+text.bottom)/2);
+      return {headingCleared:heading.bottom<=scroll.top+1,
+        textFits:text.top>=scroll.top-1&&text.bottom<=dock.top+1,
+        exposed:el.contains(target)};
+    });
+    assert.ok(reading.headingCleared&&reading.textFits&&reading.exposed,
+      'Last turn is visible and unobstructed at '+width+'px: '+JSON.stringify(reading));
   }
   await page.locator('.rail-scroll').evaluate(el=>{el.scrollTop=0;el.dispatchEvent(new Event('scroll'));});
   // The perspective is visible in the mobile room and does not rewrite authored dialogue.
@@ -528,30 +537,30 @@ try {
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>[{name:'Test local',lang:'en-US',localService:true}],speak:()=>{},cancel:()=>{}}});
   });
   await page.locator('#space-play').click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#room-participants .speaking').count(),1);
-  assert.equal(await page.locator('#voice-controls').isVisible(),true,'Live speaking activity appears above the mobile navigation');
-  assert.equal(await page.locator('#voice-controls').getAttribute('data-speaker'),'objectA');
-  assert.match(await page.locator('#audio-speaker').innerText(),/speaking/);
-  assert.equal(await page.locator('#audio-elapsed').innerText(),'Turn 1 of 5');
+  await page.locator('#listen-sheet').waitFor({state:'visible'});
+  assert.match(await page.locator('#listen-sheet').innerText(),/Read aloud · device/);
+  assert.match(await page.locator('#listen-sheet').innerText(),/does not start playback/);
+  assert.equal(await page.locator('#room-participants .speaking').count(),0,'Choosing a mode does not start playback');
+  await page.locator('#listen-sheet-play').click();
+  await page.waitForFunction(()=>document.body.classList.contains('is-listening'));
+  assert.match(await page.locator('#listen-persistent-time').innerText(),/Turn 1 of/);
   assert.equal(await page.locator('#voice-controls #play').isVisible(),false,'No duplicate mobile playback control');
+  await page.locator('#listen-persistent-stop').click();
+  await page.waitForFunction(()=>!document.body.classList.contains('is-listening'));
   await page.locator('#space-play').click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'false');
-  assert.equal(await page.locator('#voice-controls').isVisible(),false,'Waveform disappears when playback stops');
-  assert.equal(await page.locator('#voice-controls').getAttribute('data-speaker'),'');
-  await page.locator('#space-play').click();
+  await page.locator('#listen-sheet-play').click();
   await openTownhall();await page.locator('.path-post').nth(1).click();
-  assert.equal(await page.locator('#space-play').getAttribute('aria-pressed'),'false');
+  await page.waitForFunction(()=>!document.body.classList.contains('is-listening'));
   assert.equal(await page.locator('#room-participants .speaking').count(),0);
 
   // Route and voice boundaries remain covered against an actual authored scene.
   await page.setViewportSize({width:1280,height:900});await open();await selectEdge(0);
   await page.locator('#admin').evaluate(el=>{el.hidden=false;});
-  await page.selectOption('#voice-mode','elevenlabs');await page.locator('#play').evaluate(button=>button.click());
+  await page.selectOption('#voice-mode','elevenlabs');await page.locator('#studio-preview').evaluate(button=>button.click());
   assert.match(await page.locator('#voice-status').textContent(),/approval/);assert.equal(voiceRequests.length,0);
   await page.fill('#access-token','TEST_ONLY_PRIVATE_DEMO_TOKEN_12345');await page.locator('#check-services').click();
   await page.waitForFunction(()=>document.querySelector('#service-status').textContent.includes('ElevenLabs: disabled'));
-  await page.locator('#external-approved').check();await page.locator('#play').evaluate(button=>button.click());
+  await page.locator('#external-approved').check();await page.locator('#studio-preview').evaluate(button=>button.click());
   await page.waitForFunction(()=>document.querySelector('#voice-status').textContent.includes('not enabled'));
   assert.equal(voiceRequests.length,1);
   await page.locator('#admin-close').click();
