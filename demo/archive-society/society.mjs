@@ -35,6 +35,7 @@ const state={records:inventedRecords(),seed:'FICTION-01',lens:'family',edge:null
 let applyingVisit=false;
 let playback=0,voiceAbort=null,currentAudio=null,lookupAbort=null,cancelDeviceSpeech=null;
 let listenGeneration=0,publicManifest=EMPTY_MANIFEST,roomRecordings=[];
+let uploadedRecordings=[],selectedUpload=null;
 let previewTranscripts={},discussionGeneration=0;
 const appearanceKey='archive-dreams-appearance';
 function personaTone(){return document.documentElement.dataset.colorTheme==='light'?'ink':'white';}
@@ -406,7 +407,8 @@ function paintTransport(next){
     seek.setAttribute('aria-valuemax',seek.max);
     seek.setAttribute('aria-valuenow',seek.value);
   }
-  const choiceLabel=VISITOR_EDITIONS[next.edition]||'Choose what to hear';
+  const activeRecording=editionChoices().find(choice=>choice.edition===next.edition);
+  const choiceLabel=activeRecording?.title||VISITOR_EDITIONS[next.edition]||'Choose what to hear';
   if($('audio-speaker'))$('audio-speaker').textContent=next.phase==='error'?next.message:choiceLabel;
   if($('audio-elapsed')){
     $('audio-elapsed').textContent=next.edition==='device'
@@ -451,7 +453,8 @@ function editionChoices(){
   const voices=window.speechSynthesis?.getVoices?.()||[];
   if(deviceVoiceAvailable(voices))choices.push({edition:'device',label:VISITOR_EDITIONS.device});
   for(const edition of ['elevenlabs','notebooklm']){
-    const found=roomRecordings.find(item=>item.edition===edition);
+    const matching=roomRecordings.filter(item=>item.edition===edition);
+    const found=matching.find(item=>item.takeId===selectedUpload)||matching[0];
     if(found)choices.push(found);
   }
   return choices;
@@ -463,8 +466,35 @@ function paintListenChoices(){
   if($('listen-editions'))paintEditionChoices($('listen-editions'),{choices,selected,group:'listen-edition-rail',onSelect:select});
   if($('listen-sheet-editions'))paintEditionChoices($('listen-sheet-editions'),{choices,selected,group:'listen-edition-sheet',onSelect:select});
   $('listen-notebooklm-note').hidden=choices.some(choice=>choice.edition==='notebooklm');
+  for(const id of ['listen-takes','listen-sheet-takes'])paintRecordingTakes($(id));
   const sheetPlay=$('listen-sheet-play');
   if(sheetPlay)sheetPlay.disabled=!selected&&!choices.length;
+}
+function paintRecordingTakes(container){
+  container.replaceChildren();
+  const recordings=roomRecordings.filter(choice=>choice.staffUpload);
+  container.hidden=!recordings.length;
+  if(!recordings.length)return;
+  const label=node('label','NotebookLM recording');
+  const select=node('select');
+  select.setAttribute('aria-label','Choose a NotebookLM recording');
+  for(const choice of recordings){
+    const option=node('option',choice.title+' · '+formatClock(choice.durationMs));
+    option.value=choice.takeId;
+    option.selected=choice.takeId===(selectedUpload||recordings[0].takeId);
+    select.append(option);
+  }
+  select.addEventListener('change',()=>{
+    const choice=recordings.find(item=>item.takeId===select.value);
+    selectedUpload=choice.takeId;
+    audioSession.selectEdition(choice);
+    paintListenChoices();
+    paintTransport(audioSession.getState());
+    void showDiscussion(choice);
+  });
+  container.append(label,select,node('p',recordings[0].researchOnly
+    ?'Private research discussion. Object verification and claim review pending.'
+    :'Staff demo discussion. Claim review and discussion transcript pending.'));
 }
 function audioFixture(){
   const hook=window.__ARCHIVE_AUDIO_FIXTURE;
@@ -488,6 +518,11 @@ async function showDiscussion(choice){
   const generation=++discussionGeneration;
   const host=$('research-hosts');
   if(!host)return;
+  if(choice?.staffUpload){
+    host.hidden=false;
+    host.replaceChildren(node('h2',choice.title),node('p','Two AI research hosts discuss the sources selected for this room.'),node('p','Discussion transcript and factual review pending. The room contains the artist’s written object exchange.'));
+    return;
+  }
   if(!choice||choice.edition!=='notebooklm'||!choice.transcript){host.hidden=true;host.replaceChildren();return;}
   host.hidden=false;
   host.replaceChildren(node('h2','Research hosts'),node('p','Two AI hosts. This discussion is not spoken by the objects.'));
@@ -531,6 +566,7 @@ async function syncRoomAudio(episode){
   if(audioSession.getState().sceneId!==sceneId){
     audioSession.bindScene({sceneId,scriptRevision:revision,basisRevision:null,turns});
     roomRecordings=[];
+    selectedUpload=null;
     previewTranscripts={};
     paintListenChoices();
     void showDiscussion(null);
@@ -552,6 +588,8 @@ async function syncRoomAudio(episode){
     scriptRevision:revision,basisRevision:basis,turns:turns.map((turn,index)=>({turnId:'t'+String(index+1).padStart(3,'0'),speaker:turn.speaker})),
     transcripts,
   });
+  const uploads=uploadedRecordings.filter(item=>item.sceneId===sceneId);
+  roomRecordings.push(...uploads);
   const selected=audioSession.getState().edition;
   const choices=editionChoices();
   const nextRecording=choices.find(choice=>choice.edition===selected);
@@ -560,7 +598,7 @@ async function syncRoomAudio(episode){
   }
   if(!audioSession.getState().phase||audioSession.getState().phase==='idle'){
     if(selected&&!choices.some(choice=>choice.edition===selected)&&choices[0])audioSession.selectEdition(choices[0]);
-    else if(!selected&&choices[0])audioSession.selectEdition(choices[0]);
+    else if(!selected&&choices[0])audioSession.selectEdition(choices.find(choice=>choice.staffUpload)||choices[0]);
   }
   paintListenChoices();
   paintTransport(audioSession.getState());
@@ -3041,6 +3079,16 @@ async function loadPublicManifest(){
   }catch{publicManifest=EMPTY_MANIFEST;}
 }
 const arrival=parseVisit(location.search);
+try{
+  const response=await fetch('./audio/staff-recordings.json');
+  const packet=response.ok?await response.json():null;
+  if(packet?.audience==='staff-demo'&&Array.isArray(packet.recordings)){
+    uploadedRecordings=packet.recordings.filter(item=>
+      /^https:\/\/res\.cloudinary\.com\/dck5rzi4h\/video\/upload\/v[0-9]+\//.test(item.mediaUrl)
+      &&Number.isFinite(item.durationMs)&&item.durationMs>0
+    ).map(item=>({...item,edition:'notebooklm',staffUpload:true,label:'NotebookLM research discussion'}));
+  }
+}catch{/* The written room stays available if the recording list cannot load. */}
 await loadPublicManifest();
 await loadLakehouse();
 // Preserve a requested public packet identity even when this graph has no source-backed neighbors.
